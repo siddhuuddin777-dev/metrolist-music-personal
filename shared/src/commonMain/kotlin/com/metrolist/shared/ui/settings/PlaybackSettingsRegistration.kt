@@ -445,6 +445,12 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                     checked = settings.lateNightNormalizationEnabled,
                 ) { settings.lateNightNormalizationEnabled = it }
                 if (host.platform == SettingsPlatform.ANDROID) {
+                    custom(
+                        id = "bluetoothEqEditor",
+                        title = stringResource(Res.string.bt_eq_editor_title),
+                    ) { onSettingValueChanged ->
+                        BluetoothEqEditorCard(onSettingValueChanged = onSettingValueChanged)
+                    }
                     switch(
                         id = "glyphBarVisualizerEnabled",
                         title = stringResource(Res.string.glyph_bar_visualizer),

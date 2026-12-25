@@ -564,6 +564,9 @@ class MusicService :
     private val connectedAudioOutputs = mutableSetOf<Int>()
     private var bluetoothProfileManager: BluetoothAudioProfileManager? = null
     private val tasteBrain = TasteBrainEngine()
+    private val tasteBrainLock = Any()
+    private var tasteBrainSaveJob: Job? = null
+    @Volatile private var tasteBrainDirty = false
 
     private fun audioDeviceCallback(observer: Job) =
         object : AudioDeviceCallback() {
@@ -868,7 +871,7 @@ class MusicService :
         observePlaybackEvents()
         observeCastState()
         listeningHistory.start()
-        tasteBrain.importJson(Settings.shared.tasteBrainSnapshotJson)
+        synchronized(tasteBrainLock) { tasteBrain.importJson(Settings.shared.tasteBrainSnapshotJson) }
         bluetoothProfileManager =
             BluetoothAudioProfileManager(
                 context = this,
@@ -1560,6 +1563,17 @@ class MusicService :
             snapshotFlow { Settings.shared.pauseOnMute }.collectLatest { enabled ->
                 pauseOnMute.reset()
                 if (enabled) observeDeviceMute()
+            }
+        }
+        serviceScope.launch {
+            snapshotFlow {
+                Triple(
+                    Settings.shared.bluetoothAutoEqEnabled,
+                    Settings.shared.lateNightNormalizationEnabled,
+                    Settings.shared.bluetoothEqProfilesJson,
+                )
+            }.distinctUntilChanged().collect {
+                bluetoothProfileManager?.reapplyActiveDeviceProfile()
             }
         }
         serviceScope.launch {
@@ -3703,16 +3717,18 @@ class MusicService :
             },
             enqueue = { additions ->
                 val nowMs = System.currentTimeMillis()
-                additions.forEach { song ->
-                    tasteBrain.recordQueueAdd(
-                        songId = song.id,
-                        artistIds = song.artists.mapNotNull { it.id },
-                        title = song.title,
-                        nowMs = nowMs,
-                    )
-                }
                 if (additions.isNotEmpty()) {
-                    Settings.shared.tasteBrainSnapshotJson = tasteBrain.exportJson()
+                    synchronized(tasteBrainLock) {
+                        additions.forEach { song ->
+                            tasteBrain.recordQueueAdd(
+                                songId = song.id,
+                                artistIds = song.artists.mapNotNull { it.id },
+                                title = song.title,
+                                nowMs = nowMs,
+                            )
+                        }
+                    }
+                    scheduleTasteBrainPersist()
                 }
                 player.addToQueue(additions, playNext)
             },
@@ -4067,17 +4083,68 @@ class MusicService :
         }
     }
 
+    private fun scheduleTasteBrainPersist() {
+        tasteBrainDirty = true
+        tasteBrainSaveJob?.cancel()
+        tasteBrainSaveJob =
+            serviceScope.launch(Dispatchers.IO) {
+                delay(1_500L)
+                flushTasteBrainSnapshot()
+            }
+    }
+
+    private fun flushTasteBrainSnapshot() {
+        if (!tasteBrainDirty) return
+        val snapshotJson =
+            synchronized(tasteBrainLock) {
+                if (!tasteBrainDirty) return
+                tasteBrainDirty = false
+                tasteBrain.exportJson()
+            }
+        Settings.shared.tasteBrainSnapshotJson = snapshotJson
+    }
+
     private fun observeTasteBrainSignals() {
         serviceScope.launch {
-            tasteBrain.importJson(Settings.shared.tasteBrainSnapshotJson)
+            synchronized(tasteBrainLock) {
+                tasteBrain.importJson(Settings.shared.tasteBrainSnapshotJson)
+            }
+            val audioManager = getSystemService(AudioManager::class.java)
             var previousSong: SongItem? = null
-            var startedAtPosMs = 0L
-            var peakPosMs = 0L
+            var accumulatedPlayedMs = 0L
+            var playStartedElapsedMs = 0L
             var lastDurationMs = 0L
-            var lastVolume = Settings.shared.volume
+            var lastStreamVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+            var lastAppVolume = Settings.shared.volume
+
+            fun accumulateActivePlaytime(nowElapsedMs: Long = SystemClock.elapsedRealtime()) {
+                if (playStartedElapsedMs > 0L) {
+                    accumulatedPlayedMs += (nowElapsedMs - playStartedElapsedMs).coerceAtLeast(0L)
+                    playStartedElapsedMs = if (player.isPlaying.value) nowElapsedMs else 0L
+                }
+            }
+
+            fun recordVolumeUpForCurrentSong() {
+                val song = previousSong ?: return
+                if (!player.isPlaying.value) return
+                synchronized(tasteBrainLock) {
+                    tasteBrain.recordVolumeUp(
+                        songId = song.id,
+                        artistIds = song.artists.mapNotNull { it.id },
+                        nowMs = System.currentTimeMillis(),
+                    )
+                }
+                scheduleTasteBrainPersist()
+            }
+
             launch {
-                player.currentPosition.collect { pos ->
-                    if (pos > peakPosMs) peakPosMs = pos
+                player.isPlaying.collect { playing ->
+                    val nowElapsed = SystemClock.elapsedRealtime()
+                    if (playing) {
+                        if (playStartedElapsedMs == 0L) playStartedElapsedMs = nowElapsed
+                    } else {
+                        accumulateActivePlaytime(nowElapsed)
+                    }
                 }
             }
             launch {
@@ -4087,38 +4154,58 @@ class MusicService :
             }
             launch {
                 snapshotFlow { Settings.shared.volume }.collect { vol ->
-                    val song = previousSong
-                    if (song != null && vol > lastVolume + 0.05f) {
-                        tasteBrain.recordVolumeUp(
-                            songId = song.id,
-                            artistIds = song.artists.mapNotNull { it.id },
-                            nowMs = System.currentTimeMillis(),
-                        )
-                        Settings.shared.tasteBrainSnapshotJson = tasteBrain.exportJson()
+                    if (vol > lastAppVolume + 0.05f) {
+                        recordVolumeUpForCurrentSong()
                     }
-                    lastVolume = vol
+                    lastAppVolume = vol
+                }
+            }
+            if (audioManager != null) {
+                launch {
+                    val changes = Channel<Unit>(Channel.CONFLATED)
+                    val observer =
+                        object : ContentObserver(null) {
+                            override fun onChange(selfChange: Boolean) {
+                                changes.trySend(Unit)
+                            }
+                        }
+                    contentResolver.registerContentObserver(AndroidSettings.System.CONTENT_URI, true, observer)
+                    try {
+                        for (change in changes) {
+                            val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                            if (currentVolume > lastStreamVolume) {
+                                withContext(Dispatchers.Main) { recordVolumeUpForCurrentSong() }
+                            }
+                            lastStreamVolume = currentVolume
+                        }
+                    } finally {
+                        contentResolver.unregisterContentObserver(observer)
+                    }
                 }
             }
             player.currentSong.collect { nextSong ->
                 val finished = previousSong
+                accumulateActivePlaytime()
                 if (finished != null && finished.id != nextSong?.id) {
-                    val playedMs = (peakPosMs - startedAtPosMs).coerceAtLeast(0L)
+                    val playedMs = accumulatedPlayedMs.coerceAtLeast(0L)
                     if (playedMs > 0L) {
-                        tasteBrain.recordListen(
-                            songId = finished.id,
-                            artistIds = finished.artists.mapNotNull { it.id },
-                            title = finished.title,
-                            playedMs = playedMs,
-                            durationMs = lastDurationMs,
-                            hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
-                            nowMs = System.currentTimeMillis(),
-                        )
-                        Settings.shared.tasteBrainSnapshotJson = tasteBrain.exportJson()
+                        synchronized(tasteBrainLock) {
+                            tasteBrain.recordListen(
+                                songId = finished.id,
+                                artistIds = finished.artists.mapNotNull { it.id },
+                                title = finished.title,
+                                playedMs = playedMs,
+                                durationMs = lastDurationMs,
+                                hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+                                nowMs = System.currentTimeMillis(),
+                            )
+                        }
+                        scheduleTasteBrainPersist()
                     }
                 }
                 previousSong = nextSong
-                startedAtPosMs = 0L
-                peakPosMs = 0L
+                accumulatedPlayedMs = 0L
+                playStartedElapsedMs = if (nextSong != null && player.isPlaying.value) SystemClock.elapsedRealtime() else 0L
                 lastDurationMs = 0L
             }
         }
@@ -4159,6 +4246,8 @@ class MusicService :
         // A fading-out song's scrobble is queued before the scope that would finish it is cancelled.
         scrobbleManager.finishFadingOutSession()
         listeningHistory.flush()
+        tasteBrainSaveJob?.cancel()
+        flushTasteBrainSnapshot()
         isRunning = false
         running.value = false
         if (Settings.shared.enableDiscordIntegration) {

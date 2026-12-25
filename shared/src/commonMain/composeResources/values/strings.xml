@@ -6112,4 +6112,15 @@
     <string name="power_tuning_eco">Eco</string>
     <string name="power_tuning_balanced">Balanced</string>
     <string name="power_tuning_smooth">Smooth</string>
+    <string name="bt_eq_editor_title">GOBOULT Z60 EQ &amp; Delay</string>
+    <string name="bt_eq_editor_summary">Delay: %1$d ms</string>
+    <string name="bt_eq_delay_label">Audio delay compensation</string>
+    <string name="bt_eq_delay_value">%1$d ms</string>
+    <string name="bt_eq_auto_resume">Auto-resume on connect</string>
+    <string name="bt_eq_auto_resume_desc">Resume playback automatically when these earbuds connect</string>
+    <string name="bt_eq_late_night">Per-device Late-Night Normalization</string>
+    <string name="bt_eq_band_gain">%1$s dB</string>
+    <string name="bt_eq_reset_default">Reset to default</string>
+    <string name="bt_eq_freq_hz">%1$d Hz</string>
+    <string name="bt_eq_freq_khz">%1$d kHz</string>
 </resources>

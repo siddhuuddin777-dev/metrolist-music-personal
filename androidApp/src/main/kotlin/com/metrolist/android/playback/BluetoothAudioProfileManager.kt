@@ -139,8 +139,21 @@ internal class BluetoothAudioProfileManager(
             }
             return null
         }
-        if (appliedProfileId == matched.id) return matched
-        if (appliedProfileId != null) {
+        if (appliedProfileId == matched.id && _activeProfile.value == matched) {
+            val wantNorm = matched.lateNightNormalization || globalLateNightNorm
+            val currentNorm = Settings.shared.audioNormalization && Settings.shared.loudnessLevel == LoudnessLevel.QUIET
+            if (wantNorm && !currentNorm) {
+                Settings.shared.audioNormalization = true
+                Settings.shared.loudnessLevel = LoudnessLevel.QUIET
+                onProfileChanged()
+            } else if (!wantNorm) {
+                savedNormalization?.let { Settings.shared.audioNormalization = it }
+                savedLoudness?.let { Settings.shared.loudnessLevel = it }
+                onProfileChanged()
+            }
+            return matched
+        }
+        if (appliedProfileId != null && appliedProfileId != matched.id) {
             restorePreviousAudioSettings()
         }
         snapshotCurrentAudioSettings()
@@ -154,9 +167,14 @@ internal class BluetoothAudioProfileManager(
         if (matched.lateNightNormalization || globalLateNightNorm) {
             Settings.shared.audioNormalization = true
             Settings.shared.loudnessLevel = LoudnessLevel.QUIET
+        } else {
+            savedNormalization?.let { Settings.shared.audioNormalization = it }
+            savedLoudness?.let { Settings.shared.loudnessLevel = it }
         }
         if (matched.audioDelayCompensationMs != 0) {
             Settings.shared.globalLyricsOffsetMs = -matched.audioDelayCompensationMs
+        } else {
+            savedLyricsOffsetMs?.let { Settings.shared.globalLyricsOffsetMs = it }
         }
         onProfileChanged()
         return matched
