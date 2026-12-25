@@ -794,7 +794,7 @@ internal val LandscapePlayerHorizontalPadding = 28.dp
 internal val LandscapePlayerVerticalPadding = 20.dp
 internal val LandscapePlayerArtworkSize = 392.dp
 private const val LANDSCAPE_CONTROLS_SCRIM_ALPHA = 0.6f
-val PlayerArtworkCornerRadius = 12.dp
+val PlayerArtworkCornerRadius = 16.dp
 val PlayerArtworkShape = RoundedCornerShape(PlayerArtworkCornerRadius)
 
 private val FullscreenBackdropBlurRadius = 48.dp

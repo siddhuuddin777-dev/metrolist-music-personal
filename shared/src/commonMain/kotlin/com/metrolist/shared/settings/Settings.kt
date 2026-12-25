@@ -582,7 +582,7 @@ class Settings(
     var replaceSystemPreviousWithLike by preference(ReplaceSystemPreviousWithLikeKey, false)
     var resumeOnBluetoothConnect by preference(ResumeOnBluetoothConnectKey, true)
     var stopMusicOnTaskClear by preference(true)
-    var powerTuningMode by preference(PowerTuningModeKey, PowerTuningMode.BALANCED)
+    var powerTuningMode by preference(PowerTuningModeKey, PowerTuningMode.SMOOTH)
     var glyphBarVisualizerEnabled by preference(GlyphBarVisualizerEnabledKey, false)
     var bluetoothAutoEqEnabled by preference(BluetoothAutoEqEnabledKey, true)
     var bluetoothEqProfilesJson by preference(BluetoothEqProfilesJsonKey, "")

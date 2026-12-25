@@ -6,7 +6,7 @@ on:
       release_tag:
         description: Release tag to attach Music-arm64-v8a-release.apk to
         required: false
-        default: v14.2.0-music.3
+        default: v14.2.0-music.4
         type: string
   push:
     branches:
@@ -157,3 +157,4 @@ jobs:
       - name: Clean up keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/music-personal.jks"
+ks"

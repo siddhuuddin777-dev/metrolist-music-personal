@@ -13,9 +13,13 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -1035,6 +1039,14 @@ internal fun InlineLyricsLine(
     val innerFlipEnabled = !isSelectionMode
     val innerFlip = if (flipShifter != null) remember(flipShifter, flipIndex) { LyricsItemFlip() } else null
 
+    val lineInteractionSource = remember { MutableInteractionSource() }
+    val isLinePressed by lineInteractionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isInteractive && isLinePressed) 0.965f else 1f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 480f),
+        label = "lyricLinePressScale",
+    )
+
     Box(
         modifier =
             Modifier
@@ -1053,8 +1065,13 @@ internal fun InlineLyricsLine(
                     if (isInteractive) {
                         Modifier
                             .heightIn(min = 48.dp)
-                            .combinedClickable(role = Role.Button, onClick = onSeek, onLongClick = onLongClick)
-                            .semantics {
+                            .combinedClickable(
+                                interactionSource = lineInteractionSource,
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onSeek,
+                                onLongClick = onLongClick,
+                            ).semantics {
                                 if (isSelectionMode) selected = isSelected
                             }
                     } else {
@@ -1073,7 +1090,7 @@ internal fun InlineLyricsLine(
                 Modifier
                     .fillMaxWidth()
                     .graphicsLayer {
-                        val s = lineLook.scale
+                        val s = lineLook.scale * pressScale
                         scaleX = s
                         scaleY = s
                         transformOrigin = TransformOrigin(pivotX, 0.5f)

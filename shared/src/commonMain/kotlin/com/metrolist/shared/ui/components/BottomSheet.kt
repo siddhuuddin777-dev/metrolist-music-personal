@@ -806,7 +806,7 @@ fun rememberBottomSheetState(
             }
         }
     val currentDensity by rememberUpdatedState(density)
-    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
+    val spatialSpec = remember { spring<Dp>(dampingRatio = 0.80f, stiffness = 360f) }
     val state =
         remember(coroutineScope, spatialSpec, isDismissible) {
             BottomSheetState(

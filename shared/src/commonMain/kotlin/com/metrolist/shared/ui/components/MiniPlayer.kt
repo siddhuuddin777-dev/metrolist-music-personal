@@ -9,7 +9,7 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -20,6 +20,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,6 +102,7 @@ import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayer
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.player.LocalBatterySaverActive
 import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
 import com.metrolist.shared.ui.utils.artworkBlur
@@ -172,20 +175,36 @@ fun MiniPlayer(
     val isVideoSong = song.isVideoSong
     val cornerRadius = if (isModern) 24.dp else 16.dp
 
+    val isBatterySaver = LocalBatterySaverActive.current
     val bgStyle = Settings.shared.miniPlayerBackgroundStyle
-    val useSolidBlack = bgStyle == "SOLID_BLACK"
-    val useBlur = bgStyle == "BLURRED_ARTWORK" && song.thumbnail != null
-    val useGradient = bgStyle == "GRADIENT"
+    val useSolidBlack = isBatterySaver || bgStyle == "SOLID_BLACK"
+    val useBlur = !isBatterySaver && bgStyle == "BLURRED_ARTWORK" && song.thumbnail != null
+    val useGradient = !isBatterySaver && bgStyle == "GRADIENT"
     val baseSeedColor = MaterialTheme.colorScheme.primary
     val artworkSeedColor = if (useGradient && active) rememberArtworkSeedColor(song.thumbnail) else null
     val effectiveSeedColor = artworkSeedColor ?: baseSeedColor
     val gradientColors = remember(effectiveSeedColor) { getGradientColors(effectiveSeedColor) }
 
     val backgroundColor =
-        if (useSolidBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)
+        if (useSolidBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
     val contentColor = if (useSolidBlack || useBlur || useGradient) Color.White else MaterialTheme.colorScheme.onSurface
     val secondaryContentColor = if (useBlur) contentColor.copy(alpha = 0.82f) else contentColor.copy(alpha = 0.7f)
     val buttonBorderColor = contentColor.copy(alpha = 0.25f)
+    val glassBorderBrush =
+        remember(isBatterySaver) {
+            if (isBatterySaver) {
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.08f)))
+            } else {
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f)))
+            }
+        }
+    val surfaceInteractionSource = remember { MutableInteractionSource() }
+    val isSurfacePressed by surfaceInteractionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isSurfacePressed) 0.975f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 520f),
+        label = "miniPlayerPressScale",
+    )
 
     val layoutDirection = LocalLayoutDirection.current
     val playbackAction = stringResource(if (isPlaying) Res.string.pause else Res.string.play)
@@ -204,6 +223,8 @@ fun MiniPlayer(
                 .padding(horizontal = if (isModern) ModernMiniPlayerHorizontalPadding else 0.dp)
                 .graphicsLayer {
                     translationX = dragOffsetX
+                    scaleX = pressScale
+                    scaleY = pressScale
                 }.pointerInput(canSkipNext, canSkipPrevious, layoutDirection, swipeThreshold) {
                     detectHorizontalDragGestures(
                         onDragStart = {
@@ -226,8 +247,8 @@ fun MiniPlayer(
                                         targetValue = 0f,
                                         animationSpec =
                                             spring(
-                                                dampingRatio = 0.78f,
-                                                stiffness = Spring.StiffnessMediumLow,
+                                                dampingRatio = 0.72f,
+                                                stiffness = 360f,
                                             ),
                                     ) {
                                         dragOffsetX = value
@@ -238,7 +259,14 @@ fun MiniPlayer(
                             returnAnimation?.cancel()
                             returnAnimation =
                                 coroutineScope.launch {
-                                    Animatable(dragOffsetX).animateTo(0f) { dragOffsetX = value }
+                                    Animatable(dragOffsetX).animateTo(
+                                        targetValue = 0f,
+                                        animationSpec =
+                                            spring(
+                                                dampingRatio = 0.72f,
+                                                stiffness = 360f,
+                                            ),
+                                    ) { dragOffsetX = value }
                                 }
                         },
                         onHorizontalDrag = { change, dragAmount ->
@@ -247,18 +275,15 @@ fun MiniPlayer(
                         },
                     )
                 },
+        interactionSource = surfaceInteractionSource,
         onClick = {
             haptics.perform(HapticEvent.PRESS)
             onExpand()
         },
         cornerRadius = cornerRadius,
-        elevation = 10.dp,
+        elevation = if (isBatterySaver) 0.dp else 10.dp,
         color = backgroundColor,
-        border =
-            BorderStroke(
-                width = 0.5.dp,
-                color = Color.White.copy(alpha = 0.16f),
-            ),
+        border = BorderStroke(width = 0.75.dp, brush = glassBorderBrush),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (useBlur) {
@@ -266,19 +291,19 @@ fun MiniPlayer(
                     BlurredArtworkBackground(
                         url = song.previewThumbnailUrl,
                         modifier = Modifier.fillMaxSize(),
-                        blurRadiusPx = with(LocalDensity.current) { 24.dp.toPx() },
+                        blurRadiusPx = with(LocalDensity.current) { 28.dp.toPx() },
                         crossfade = true,
                     )
                 } else {
                     AsyncImage(
                         url = song.previewThumbnailUrl,
                         contentDescription = null,
-                        modifier = Modifier.fillMaxSize().artworkBlur(24.dp, backgroundColor),
+                        modifier = Modifier.fillMaxSize().artworkBlur(28.dp, backgroundColor),
                         contentScale = ContentScale.Crop,
                     )
                 }
                 Box(
-                    modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)),
                 )
             } else if (useGradient) {
                 Box(
