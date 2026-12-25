@@ -12,6 +12,12 @@ on:
     branches:
       - main
       - master
+    tags:
+      - 'v*'
+
+concurrency:
+  group: build-personal-music-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -83,10 +89,22 @@ jobs:
               --v4-signing-enabled false \
               --out "$OUT" \
               "$RUNNER_TEMP/aligned.apk"
-            "$TOOLS/apksigner" verify --verbose --print-certs "$OUT"
+            "$TOOLS/apksigner" verify --verbose --print-certs "$OUT" | tee "$RUNNER_TEMP/certs.txt"
+            CERT_SHA256=$(grep -m1 "Signer #1 certificate SHA-256 digest:" "$RUNNER_TEMP/certs.txt" | awk '{print $NF}' || echo "unknown")
+            CERT_DN=$(grep -m1 "Signer #1 certificate DN:" "$RUNNER_TEMP/certs.txt" | sed 's/^Signer #1 certificate DN: //' || echo "unknown")
+            echo "CERT_SHA256=${CERT_SHA256}" >> "$GITHUB_ENV"
+            echo "CERT_DN=${CERT_DN}" >> "$GITHUB_ENV"
           else
             cp "$APK_SRC" "$OUT"
+            echo "CERT_SHA256=unsigned-or-default" >> "$GITHUB_ENV"
+            echo "CERT_DN=unsigned-or-default" >> "$GITHUB_ENV"
           fi
+          APK_SHA256=$(sha256sum "$OUT" | awk '{print $1}')
+          APK_SIZE=$(stat -c '%s' "$OUT")
+          APK_MIB=$(awk -v b="$APK_SIZE" 'BEGIN { printf "%.1f MiB", b / 1048576 }')
+          echo "APK_SHA256=${APK_SHA256}" >> "$GITHUB_ENV"
+          echo "APK_SIZE=${APK_SIZE}" >> "$GITHUB_ENV"
+          echo "APK_MIB=${APK_MIB}" >> "$GITHUB_ENV"
           ls -lh "$OUT"
           unzip -l "$OUT" | grep 'lib/' || true
           "$TOOLS/aapt2" dump badging "$OUT" | grep -E "^(package:|application-label:|native-code:|targetSdkVersion:)"
@@ -94,16 +112,41 @@ jobs:
       - name: Upload direct APK to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || 'v14.2.0-music.1' }}
+          EVENT_TAG: ${{ inputs.release_tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          if [[ -n "${EVENT_TAG:-}" ]]; then
+            RELEASE_TAG="$EVENT_TAG"
+          elif [[ "${REF_TYPE:-}" == "tag" && -n "${REF_NAME:-}" ]]; then
+            RELEASE_TAG="$REF_NAME"
+          else
+            RELEASE_TAG="v14.2.0-music.2"
+          fi
+          NOTES="$(printf '%s\n' \
+            "Personal R8-shrunk \`arm64-v8a\` release build of **Music** (Metrolist \`v14.2.0\`, \`com.metrolist.music.personal\`), tuned for **Nothing Phone (4a)** (Snapdragon 7s Gen 4, 120Hz AMOLED, Android 17 / SDK 37, 63-LED Glyph Bar) and **Boult / GOBOULT Z60** earbuds." \
+            "" \
+            "### Fixes & upgrades in \`${RELEASE_TAG}\`" \
+            "- **Nothing Phone (4a) Glyph Bar Visualizer:** Fixed async \`onServiceConnected\` race in \`GlyphBarVisualizer.kt\` & \`MusicService.kt\` so \`AudioSpectrumMeter\` and rendering start reactively once connected, and added \`GlyphMatrixManager\` (\`DEVICE_25111\`, 6-band energy pooling) alongside legacy 63-LED \`GlyphManager\`." \
+            "- **TasteBrainEngine persistence & signals:** Restored \`tasteBrainSnapshotJson\` on startup in \`MusicService.kt\` (preventing reset on restart) and wired \`recordQueueAdd(...)\` into \`addToQueue(...)\`." \
+            "- **Android Battery Saver \`#000000\` AMOLED fallback:** Added reactive \`LocalBatterySaverActive\` (\`PowerManager.ACTION_POWER_SAVE_MODE_CHANGED\`) in \`MetrolistApp.kt\`, falling back to pure \`#000000\` in \`PlayerScreen.kt\` and \`FloatingNavigationBar.kt\` and disabling progressive lyrics blur under Battery Saver or \`ECO\` mode." \
+            "- **Generic Bluetooth Late-Night Normalization:** Applied gentle \`QUIET\` normalization to any connected Bluetooth audio device when enabled, with clean restore on disconnect." \
+            "- **CI workflow:** Added \`v*\` tag push trigger + dynamic release tag resolution in \`.github/workflows/build-apk.yml\`." \
+            "" \
+            "### APK & Signing Details" \
+            "- **File:** \`Music-arm64-v8a-release.apk\` (${APK_MIB}, \`${APK_SIZE}\` bytes)" \
+            "- **APK SHA-256:** \`${APK_SHA256}\`" \
+            "- **Signing DN:** \`${CERT_DN}\`" \
+            "- **Cert SHA-256:** \`${CERT_SHA256}\`")"
           if gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" dist/Music-arm64-v8a-release.apk -R "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --notes "$NOTES"
           else
             gh release create "$RELEASE_TAG" dist/Music-arm64-v8a-release.apk \
               -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "Music $RELEASE_TAG (arm64-v8a)" \
-              --notes "Signed arm64-v8a Release APK built by GitHub Actions."
+              --notes "$NOTES"
           fi
 
       - name: Clean up keystore
