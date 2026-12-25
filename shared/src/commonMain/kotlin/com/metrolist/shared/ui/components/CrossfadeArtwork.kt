@@ -1,7 +1,9 @@
 package com.metrolist.shared.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -132,24 +134,38 @@ private fun LoadingArtwork(
     val loading = state is AsyncImagePainter.State.Empty || state is AsyncImagePainter.State.Loading
     val previewPainter = preview.takeUnless { url.isNullOrBlank() }
     val loaded = !loading || previewPainter != null || url.isNullOrBlank()
+    val fromMemoryCache = (state as? AsyncImagePainter.State.Success)?.result?.dataSource == DataSource.MEMORY_CACHE
     val imageAlpha by animateFloatAsState(
         targetValue = if (loaded) 1f else 0f,
         animationSpec =
-            if (!animate || (state as? AsyncImagePainter.State.Success)?.result?.dataSource ==
-                DataSource.MEMORY_CACHE
-            ) {
+            if (!animate || fromMemoryCache) {
                 snap()
             } else {
-                tween(220)
+                tween(durationMillis = 320, easing = FastOutSlowInEasing)
             },
         label = "miniPlayerArtworkFade",
+    )
+    val imageScale by animateFloatAsState(
+        targetValue = if (loaded) 1f else 0.985f,
+        animationSpec =
+            if (!animate || fromMemoryCache) {
+                snap()
+            } else {
+                spring(dampingRatio = 0.80f, stiffness = 360f)
+            },
+        label = "miniPlayerArtworkScale",
     )
     Box(modifier.then(sizeResolver).onSizeChanged { artworkSize = it }, contentAlignment = Alignment.Center) {
         Image(
             painter = previewPainter ?: painter,
             contentDescription = contentDescription,
             contentScale = contentScale,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha },
+            modifier =
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = imageAlpha
+                    scaleX = imageScale
+                    scaleY = imageScale
+                },
         )
         if (state is AsyncImagePainter.State.Error) {
             Icon(

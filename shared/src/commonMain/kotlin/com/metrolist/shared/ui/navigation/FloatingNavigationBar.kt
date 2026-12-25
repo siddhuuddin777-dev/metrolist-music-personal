@@ -4,6 +4,8 @@ package com.metrolist.shared.ui.navigation
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -12,6 +14,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -39,7 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -50,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.focusOutline
+import com.metrolist.shared.ui.player.LocalBatterySaverActive
 
 val LocalFloatingNavBar = compositionLocalOf { false }
 
@@ -97,10 +103,21 @@ private fun <T> FloatingNavigationBar(
     val pillItems = items.filter { it.key != separateKey }
     val separateItem = items.firstOrNull { it.key == separateKey }
     val haptics = LocalHapticFeedback.current
-    val isBatterySaver = com.metrolist.shared.ui.player.LocalBatterySaverActive.current
+    val isBatterySaver = LocalBatterySaverActive.current
     val pillBgColor =
-        if (isBatterySaver) Color.Black
-        else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.86f)
+        if (isBatterySaver) {
+            Color.Black
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.70f)
+        }
+    val glassBorderBrush =
+        remember(isBatterySaver) {
+            if (isBatterySaver) {
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.08f)))
+            } else {
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f)))
+            }
+        }
 
     Row(
         modifier =
@@ -116,8 +133,8 @@ private fun <T> FloatingNavigationBar(
             shape = CircleShape,
             color = pillBgColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(width = 0.5.dp, color = Color.White.copy(alpha = 0.16f)),
-            shadowElevation = FloatingBarShadow,
+            border = BorderStroke(width = 0.75.dp, brush = glassBorderBrush),
+            shadowElevation = if (isBatterySaver) 0.dp else FloatingBarShadow,
         ) {
             Row(
                 modifier = Modifier.wrapContentWidth().padding(horizontal = 8.dp),
@@ -140,16 +157,25 @@ private fun <T> FloatingNavigationBar(
 
         if (separateItem != null) {
             val selected = separateItem.key == selectedKey
+            val searchInteractionSource = remember { MutableInteractionSource() }
+            val isSearchPressed by searchInteractionSource.collectIsPressedAsState()
+            val searchScale by animateFloatAsState(
+                targetValue = if (isSearchPressed) 0.92f else 1f,
+                animationSpec = spring(dampingRatio = 0.64f, stiffness = 520f),
+                label = "floatingSearchScale",
+            )
             val container by animateColorAsState(
                 if (selected) {
-                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f)
+                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.88f)
                 } else {
                     pillBgColor
                 },
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                 label = "floatingSearchContainer",
             )
             val content by animateColorAsState(
                 if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                 label = "floatingSearchContent",
             )
             Surface(
@@ -157,12 +183,19 @@ private fun <T> FloatingNavigationBar(
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onSelect(separateItem.key)
                 },
-                modifier = Modifier.size(FloatingBarHeight).then(itemModifier(separateItem.key)),
+                interactionSource = searchInteractionSource,
+                modifier =
+                    Modifier
+                        .size(FloatingBarHeight)
+                        .graphicsLayer {
+                            scaleX = searchScale
+                            scaleY = searchScale
+                        }.then(itemModifier(separateItem.key)),
                 shape = CircleShape,
                 color = container,
                 contentColor = content,
-                border = BorderStroke(width = 0.5.dp, color = Color.White.copy(alpha = 0.16f)),
-                shadowElevation = FloatingBarShadow,
+                border = BorderStroke(width = 0.75.dp, brush = glassBorderBrush),
+                shadowElevation = if (isBatterySaver) 0.dp else FloatingBarShadow,
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     Icon(
@@ -182,18 +215,34 @@ private fun <T> FloatingNavigationItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = 0.64f, stiffness = 520f),
+        label = "floatingItemScale",
+    )
     val indicator by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0f),
+        if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0f)
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "floatingItemIndicator",
     )
     val contentColor by animateColorAsState(
         if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "floatingItemContent",
     )
     Row(
         modifier =
             modifier
-                .height(FloatingItemHeight)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }.height(FloatingItemHeight)
                 .clip(CircleShape)
                 .background(indicator)
                 .focusOutline(CircleShape)
@@ -201,7 +250,7 @@ private fun <T> FloatingNavigationItem(
                     selected = selected,
                     onClick = onClick,
                     role = Role.Tab,
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interactionSource,
                     indication = ripple(enableFocusIndication = false),
                 ).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -209,8 +258,8 @@ private fun <T> FloatingNavigationItem(
     ) {
         AnimatedVisibility(
             visible = selected,
-            enter = fadeIn() + expandHorizontally(spring(dampingRatio = 0.9f, stiffness = 700f)),
-            exit = fadeOut() + shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 700f)),
+            enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) + expandHorizontally(spring(dampingRatio = 0.76f, stiffness = 420f)),
+            exit = fadeOut(spring(stiffness = Spring.StiffnessMediumLow)) + shrinkHorizontally(spring(dampingRatio = 0.76f, stiffness = 420f)),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(imageVector = item.selectedIcon, contentDescription = null, tint = contentColor)

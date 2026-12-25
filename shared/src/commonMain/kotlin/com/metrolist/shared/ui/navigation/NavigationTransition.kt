@@ -66,16 +66,9 @@ class NavigationMotion internal constructor(
         origin: TransformOrigin = TransformOrigin.Center,
     ): ContentTransform =
         if (enabled) {
-            val spatial =
-                if (pattern ==
-                    NavigationPattern.Expressive
-                ) {
-                    MotionScheme.expressive().defaultSpatialSpec<Float>()
-                } else {
-                    spatialSpec
-                }
-            val enterScale = if (pattern == NavigationPattern.Expressive && !isPop) 0.8f else 0.96f
-            val exitScale = if (pattern == NavigationPattern.Expressive && isPop) 0.8f else 0.96f
+            val spatial = MotionScheme.expressive().defaultSpatialSpec<Float>()
+            val enterScale = if (pattern == NavigationPattern.Expressive && !isPop) 0.8f else 0.94f
+            val exitScale = if (pattern == NavigationPattern.Expressive && isPop) 0.8f else 0.94f
             val pivot = if (pattern == NavigationPattern.Expressive) origin else TransformOrigin.Center
             (scaleIn(spatial, initialScale = enterScale, transformOrigin = pivot) + fadeIn(effectsSpec))
                 .togetherWith(scaleOut(spatial, targetScale = exitScale, transformOrigin = pivot) + fadeOut(effectsSpec))

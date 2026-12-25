@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.components
 import androidx.compose.animation.core.TargetBasedAnimation
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
@@ -71,6 +72,7 @@ fun PlayerSheetSurface(
     elevation: Dp,
     border: BorderStroke? = null,
     expressive: Boolean = false,
+    interactionSource: MutableInteractionSource? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -117,6 +119,7 @@ fun PlayerSheetSurface(
             color = surfaceColor,
             shadowElevation = surfaceElevation,
             border = surfaceBorder,
+            interactionSource = interactionSource,
             content = content,
         )
     }

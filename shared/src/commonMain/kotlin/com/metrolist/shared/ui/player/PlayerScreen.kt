@@ -17,6 +17,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -1523,6 +1524,8 @@ fun PlayerScreen(
                     playerInactiveControlContainerColor(),
                     if (usesDarkBackdropPalette || !isLightPlayerAppTheme()) Color.White else Color.Black,
                 )
+            } else if (usesArtworkBackdrop && !isPowerSavingBlack) {
+                Pair(Color.White.copy(alpha = 0.16f), Color.White)
             } else {
                 Pair(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
             }
@@ -2876,6 +2879,31 @@ fun PlayerScreen(
                                                                 bottomSheetState.isCollapsed
                                                         )
                                                     ) {
+                                                        val artworkPlayingScale by animateFloatAsState(
+                                                            targetValue = if (isPlaying || isPowerSavingBlack) 1f else 0.86f,
+                                                            animationSpec =
+                                                                if (isPowerSavingBlack) {
+                                                                    snap()
+                                                                } else {
+                                                                    spring(dampingRatio = 0.72f, stiffness = 280f)
+                                                                },
+                                                            label = "artworkPlayingScale",
+                                                        )
+                                                        val artworkShadowElevation by animateDpAsState(
+                                                            targetValue =
+                                                                when {
+                                                                    isPowerSavingBlack -> 0.dp
+                                                                    isPlaying -> 24.dp
+                                                                    else -> 4.dp
+                                                                },
+                                                            animationSpec =
+                                                                if (isPowerSavingBlack) {
+                                                                    snap()
+                                                                } else {
+                                                                    spring(dampingRatio = 0.80f, stiffness = 280f)
+                                                                },
+                                                            label = "artworkShadowElevation",
+                                                        )
                                                         with(sharedTransitionScope) {
                                                             Box(
                                                                 modifier =
@@ -2889,7 +2917,13 @@ fun PlayerScreen(
                                                                             boundsTransform = albumArtBoundsTransform,
                                                                             clipInOverlayDuringTransition = OverlayClip(albumArtShape),
                                                                         ).aspectRatio(1f)
-                                                                        .clip(albumArtShape),
+                                                                        .graphicsLayer {
+                                                                            scaleX = artworkPlayingScale
+                                                                            scaleY = artworkPlayingScale
+                                                                            shadowElevation = artworkShadowElevation.toPx()
+                                                                            shape = albumArtShape
+                                                                            clip = true
+                                                                        },
                                                             ) {
                                                                 CrossfadeArtwork(
                                                                     animate = LocalPlayerContentActive.current,
