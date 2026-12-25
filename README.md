@@ -1,12 +1,12 @@
 <div style="display: flex; gap: 1rem;">
-  <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Metrolist app icon" width="200" height="200" />
+  <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Music app icon" width="200" height="200" />
   <div>
-      <h1>Metrolist</h1>
-      <h3>A Material Design YouTube Music client for Android, iOS and desktop</h3>
+      <h1>Music</h1>
+      <h3>Personal Android arm64-v8a build of Metrolist</h3>
       <div style="display: flex; gap: 1rem;">
-        <a href="https://github.com/MetrolistGroup/Metrolist/releases"><img src="https://img.shields.io/github/v/release/MetrolistGroup/Metrolist?style=for-the-badge&labelColor=0d1117" alt="Latest release" /></a>
-        <a href="https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MetrolistGroup/metrolist?style=for-the-badge&labelColor=0d1117" alt="License" /></a>
-        <a href="https://github.com/MetrolistGroup/Metrolist/releases"><img src="https://img.shields.io/github/downloads/MetrolistGroup/Metrolist/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" /></a>
+        <a href="https://github.com/siddhuuddin777-dev/metrolist-music-personal/releases/latest"><img src="https://img.shields.io/github/v/release/siddhuuddin777-dev/metrolist-music-personal?style=for-the-badge&labelColor=0d1117" alt="Latest release" /></a>
+        <a href="https://github.com/siddhuuddin777-dev/metrolist-music-personal/blob/main/LICENSE"><img src="https://img.shields.io/github/license/siddhuuddin777-dev/metrolist-music-personal?style=for-the-badge&labelColor=0d1117" alt="License" /></a>
+        <a href="https://github.com/siddhuuddin777-dev/metrolist-music-personal/releases"><img src="https://img.shields.io/github/downloads/siddhuuddin777-dev/metrolist-music-personal/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" /></a>
       </div>
   </div>
 </div>
@@ -100,6 +100,17 @@
 
 <h1><a id="download-now"></a>Download now</h1>
 
+<h3>Personal Android build (<code>arm64-v8a</code>)</h3>
+<p><sub><code>com.metrolist.music.personal</code> · R8-shrunk <code>arm64-v8a</code> APK for Nothing Phone (4a)</sub></p>
+<p>
+  <a href="https://github.com/siddhuuddin777-dev/metrolist-music-personal/releases/latest/download/Music-arm64-v8a-release.apk"><img alt="Download latest Music arm64-v8a APK" src="https://img.shields.io/badge/Download-Music%20arm64--v8a%20APK-black?style=for-the-badge&logo=android&logoColor=white"></a>
+  <a href="https://github.com/siddhuuddin777-dev/metrolist-music-personal/releases"><img alt="View all releases" src="https://img.shields.io/badge/GitHub-All%20Releases-0d1117?style=for-the-badge&logo=github&logoColor=white"></a>
+</p>
+<p><sub>Direct URL: <a href="https://github.com/siddhuuddin777-dev/metrolist-music-personal/releases/latest/download/Music-arm64-v8a-release.apk">https://github.com/siddhuuddin777-dev/metrolist-music-personal/releases/latest/download/Music-arm64-v8a-release.apk</a></sub></p>
+
+<hr>
+
+<h3>Upstream Metrolist downloads</h3>
 <p>Setup guides: <a href="docs/install/android.md">Android</a> · <a href="docs/install/ios.md">iOS</a> · <a href="docs/install/windows.md">Windows</a> · <a href="docs/install/macos.md">macOS</a> · <a href="docs/install/linux.md">Linux</a></p>
 
 <h3>Android</h3>
