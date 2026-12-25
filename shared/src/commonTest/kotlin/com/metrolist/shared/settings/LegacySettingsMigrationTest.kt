@@ -419,7 +419,7 @@ class LegacySettingsMigrationTest {
             )
         repeat(2) {
             val settings = Settings(StrictTypedSettings(backing))
-            assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
+            assertEquals(PlayerBackgroundStyle.LIQUID, settings.playerBackgroundStyle)
             assertFalse(backing.hasKey("playerBackgroundStyle"))
             assertEquals(ThemeMode.DARK, settings.themeMode)
             assertEquals(LibraryFilterType.PLAYLISTS, settings.libraryFilter)
@@ -552,7 +552,7 @@ class LegacySettingsMigrationTest {
         val modern = MapSettings("useNewMiniPlayerDesign" to true, "pureBlackMiniPlayer" to true)
 
         assertEquals("SOLID_BLACK", Settings(classic).miniPlayerBackgroundStyle)
-        assertEquals("DEFAULT", Settings(modern).miniPlayerBackgroundStyle)
+        assertEquals("BLURRED_ARTWORK", Settings(modern).miniPlayerBackgroundStyle)
         assertFalse(classic.hasKey("pureBlackMiniPlayer"))
         assertFalse(modern.hasKey("pureBlackMiniPlayer"))
 

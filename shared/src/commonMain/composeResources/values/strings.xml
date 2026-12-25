@@ -8,8 +8,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Bottom navigation -->
     <!-- Translators: Label for app name in the multiple app screens. -->
-    <string name="app_name" translatable="false">Metrolist</string>
-    <string name="app_name_debug" translatable="false">Metrolist Debug</string>
+    <string name="app_name" translatable="false">Music</string>
+    <string name="app_name_debug" translatable="false">Music Debug</string>
     <string name="account_menu_license" translatable="false">GPL-3.0 MetrolistGroup</string>
     <!-- Translators: Apple mobile platform name displayed in application information. -->
     <!-- Translators: Navigation label for home in the multiple app screens. -->
@@ -6101,4 +6101,15 @@
     <string name="remote_api_revoke">Revoke</string>
     <!-- Translators: %1$s is the name of a client. -->
     <string name="remote_api_revoke_message">%1$s is disconnected and can no longer connect. This cannot be undone.</string>
+    <string name="bluetooth_auto_eq">Bluetooth Auto EQ</string>
+    <string name="bluetooth_auto_eq_desc">Automatically apply saved 10-band clarity presets (including Boult / GOBOULT Z60) when earbuds connect</string>
+    <string name="late_night_normalization">Late-Night Normalization</string>
+    <string name="late_night_normalization_desc">Apply gentle quiet loudness leveling for comfortable late-night listening on earbuds</string>
+    <string name="glyph_bar_visualizer">Glyph Bar Visualizer</string>
+    <string name="glyph_bar_visualizer_desc">Drive the Nothing Phone (4a) 63-LED Glyph Bar during playback; pauses Audio Offload only while active</string>
+    <string name="power_tuning_mode">Power tuning</string>
+    <string name="power_tuning_mode_desc">Balance 120Hz animations and blurred canvas against battery and CPU usage</string>
+    <string name="power_tuning_eco">Eco</string>
+    <string name="power_tuning_balanced">Balanced</string>
+    <string name="power_tuning_smooth">Smooth</string>
 </resources>

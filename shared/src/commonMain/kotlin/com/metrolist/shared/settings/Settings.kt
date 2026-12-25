@@ -58,8 +58,15 @@ import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.BlockedArtistsUndoHintShownKey
 import com.metrolist.shared.constants.BlockedSongsUndoHintShownKey
 import com.metrolist.shared.constants.BlockedUsersUndoHintShownKey
+import com.metrolist.shared.constants.BluetoothAutoEqEnabledKey
+import com.metrolist.shared.constants.BluetoothEqProfilesJsonKey
 import com.metrolist.shared.constants.CachedCollectionSortDirectionKey
 import com.metrolist.shared.constants.CachedCollectionSortKey
+import com.metrolist.shared.constants.GlyphBarVisualizerEnabledKey
+import com.metrolist.shared.constants.LateNightNormalizationEnabledKey
+import com.metrolist.shared.constants.PowerTuningModeKey
+import com.metrolist.shared.constants.TasteBrainDiscoveryLevelKey
+import com.metrolist.shared.constants.TasteBrainSnapshotJsonKey
 import com.metrolist.shared.constants.CachedSongsCustomOrderKey
 import com.metrolist.shared.constants.CanvasCacheSizeKey
 import com.metrolist.shared.constants.CanvasContentOrderKey
@@ -449,7 +456,7 @@ class Settings(
 
     var miniplayerFocusMode by preference(false)
     var pinMiniplayerOnHyprland by preference(PinMiniplayerOnHyprlandKey, false)
-    var miniPlayerBackgroundStyle by preference("DEFAULT")
+    var miniPlayerBackgroundStyle by preference("BLURRED_ARTWORK")
     var playerThumbnailStyle by preference(PlayerThumbnailStyle.COMPACT)
     var castEnabled by preference(CastEnabledKey, true)
     var castVolumeStep by preference(CastVolumeStepKey, 5)
@@ -459,7 +466,7 @@ class Settings(
 
     val isPlayerCastButtonVisible: Boolean
         get() = (castEnabled || deviceConnectEnabled) && showPlayerCastButton
-    var playerBackgroundStyle by preference(PlayerBackgroundStyle.SOLID)
+    var playerBackgroundStyle by preference(PlayerBackgroundStyle.LIQUID)
     var sliderStyle by preference(SliderStyle.DEFAULT)
     var sliderTrackThicknessDp by preference(SliderTrackThicknessDpKey, 5f)
     var playbackSpeed by preference(PlaybackSpeedKey, 1f)
@@ -490,7 +497,7 @@ class Settings(
     var equalizerEnabled by preference(EqualizerEnabledKey, false)
     var audioBoostDb by preference(AudioBoostDbKey, 0f)
     var playerType by preference(PlayerType.MODERN)
-    var miniPlayerType by preference(MiniPlayerType.EXPRESSIVE)
+    var miniPlayerType by preference(MiniPlayerType.MODERN)
     var useRoundedRectPlayButton by preference(false)
     var playerActionsAtBottom by preference(PlayerActionsAtBottomKey, false)
     var monochromePlayerControls by preference(MonochromePlayerControlsKey, false)
@@ -499,12 +506,12 @@ class Settings(
     var immersivePlayer by preference(false)
     var isExpanded by preference(false)
     var densityScaleFactor by preference(DensityScaleKey, 1f)
-    var androidRefreshRateMode by preference(AndroidRefreshRateModeKey, AndroidRefreshRateMode.SYSTEM)
+    var androidRefreshRateMode by preference(AndroidRefreshRateModeKey, AndroidRefreshRateMode.HZ_120)
     var enableLandscapeScaling by preference(EnableLandscapeScalingKey, false)
     var multilineSongTitles by preference(MultilineSongTitlesKey, false)
     var forceBottomNavBar by preference(ForceBottomNavBarKey, false)
     var slimNavBar by preference(SlimNavBarKey, false)
-    var floatingNavBar by preference(FloatingNavBarKey, false)
+    var floatingNavBar by preference(FloatingNavBarKey, true)
     var floatingTopBar by preference(FloatingTopBarKey, false)
     var floatingSearch by preference(false)
     var voiceSearchEnabled by preference(VoiceSearchEnabledKey, true)
@@ -573,8 +580,15 @@ class Settings(
     var podcastSeekOnSkip by preference(PodcastSeekOnSkipKey, false)
     var pauseOnMute by preference(PauseOnMuteKey, false)
     var replaceSystemPreviousWithLike by preference(ReplaceSystemPreviousWithLikeKey, false)
-    var resumeOnBluetoothConnect by preference(ResumeOnBluetoothConnectKey, false)
+    var resumeOnBluetoothConnect by preference(ResumeOnBluetoothConnectKey, true)
     var stopMusicOnTaskClear by preference(true)
+    var powerTuningMode by preference(PowerTuningModeKey, PowerTuningMode.BALANCED)
+    var glyphBarVisualizerEnabled by preference(GlyphBarVisualizerEnabledKey, false)
+    var bluetoothAutoEqEnabled by preference(BluetoothAutoEqEnabledKey, true)
+    var bluetoothEqProfilesJson by preference(BluetoothEqProfilesJsonKey, "")
+    var lateNightNormalizationEnabled by preference(LateNightNormalizationEnabledKey, false)
+    var tasteBrainSnapshotJson by preference(TasteBrainSnapshotJsonKey, "")
+    var tasteBrainDiscoveryLevel by preference(TasteBrainDiscoveryLevelKey, 0.35f)
     var githubNTransformEnabled by preference(GitHubNTransformEnabledKey, false)
     var githubNTransformConfigUrl by preference(
         GitHubNTransformConfigUrlKey,
@@ -593,7 +607,7 @@ class Settings(
     var showLyricsOnPlayer by preference(ShowLyricsOnPlayerKey, false)
     var activeLyricsAboveArtwork by preference(ActiveLyricsAboveArtworkKey, false)
     var lyricsActiveByRealTiming by preference(LyricsActiveByRealTimingKey, false)
-    var lyricsProgressiveBlur by preference(LyricsProgressiveBlurKey, false)
+    var lyricsProgressiveBlur by preference(LyricsProgressiveBlurKey, true)
 
     var lyricsTextPosition by preference("CENTER")
     var activeLyricsTextPosition by preference(ActiveLyricsTextPositionKey, "CENTER")

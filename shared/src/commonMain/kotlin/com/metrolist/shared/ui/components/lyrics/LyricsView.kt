@@ -79,6 +79,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -93,6 +94,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
@@ -302,6 +304,7 @@ fun LyricsView(
     isLiquidBackground: Boolean = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.LIQUID,
 ) {
     val compactLines = LocalCompactPlayerLyrics.current
+    val lyricsHaptics = LocalHapticFeedback.current
     val textColor = resolveLyricsTextColor(textColor)
     val translationShimmer = rememberTranslationShimmer(translationProgress.isTranslating && isVisible)
     val shimmerColor = MaterialTheme.colorScheme.primary
@@ -1520,6 +1523,7 @@ fun LyricsView(
                                                             if (isSelectionMode) {
                                                                 if (entry.text.isNotBlank()) onToggleSelection(idx)
                                                             } else if (Settings.shared.lyricsClickToSeek) {
+                                                                lyricsHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                 pendingSeekLineIndex = idx
                                                                 if (Settings.shared.lyricsAutoScroll) {
                                                                     isAutoScrollEnabled = true

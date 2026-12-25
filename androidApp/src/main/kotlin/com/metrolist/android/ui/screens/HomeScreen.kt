@@ -64,6 +64,8 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalStartupPresentation
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.tabContentTopPadding
+import com.metrolist.android.ui.components.TasteBrainHomeStrip
+import com.metrolist.android.ui.components.TasteBrainUiModel
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.MediaMenuBottomSheet
 import com.metrolist.android.ui.utils.playSong
@@ -86,7 +88,9 @@ import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isAvailableOffline
+import com.metrolist.shared.recommendations.TasteBrainEngine
 import com.metrolist.shared.settings.LibraryFilterType
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
@@ -113,6 +117,7 @@ import org.jetbrains.compose.resources.rememberResourceEnvironment
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import java.util.Calendar
 
 private val AlwaysEnabledHomeItem: (YTItem) -> Boolean = { true }
 
@@ -394,13 +399,49 @@ fun HomeScreen(
                     }
 
                     else -> {
-                        item {
+                        item(key = "home_chips") {
                             ChipShelf(
                                 options = uiState.chips,
                                 selectedOption = selectedChip,
                                 onSelectionChange = viewModel.shared::toggleChip,
                                 label = { it.title },
                                 modifier = Modifier.padding(top = 1.dp),
+                            )
+                        }
+                        item(key = "taste_brain_strip") {
+                            val discoveryLevel = Settings.shared.tasteBrainDiscoveryLevel
+                            var selectedMoodId by remember { mutableStateOf<String?>(null) }
+                            TasteBrainHomeStrip(
+                                state = TasteBrainUiModel(discoveryLevel = discoveryLevel, selectedMoodId = selectedMoodId),
+                                onMoodClick = { chip ->
+                                    selectedMoodId = chip.id
+                                    val connection = currentPlayerConnection
+                                    if (connection == null) {
+                                        Toast.makeText(context, playerNotReadyText, Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        val candidates = uiState.loadedHomeSongs().filter(isHomeItemEnabled)
+                                        if (candidates.isEmpty()) {
+                                            Toast.makeText(context, noPlayableItemsText, Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            val engine = TasteBrainEngine()
+                                            engine.importJson(Settings.shared.tasteBrainSnapshotJson)
+                                            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                                            val ranked =
+                                                engine.buildMoodRadioQueue(
+                                                    moodChip = chip,
+                                                    candidates = candidates,
+                                                    discoveryLevel = discoveryLevel,
+                                                    hourOfDay = hour,
+                                                    nowMs = System.currentTimeMillis(),
+                                                )
+                                            connection.playQueue(ranked, queueTitle = chip.title)
+                                        }
+                                    }
+                                },
+                                onDiscoveryChange = { value ->
+                                    Settings.shared.tasteBrainDiscoveryLevel = value
+                                },
+                                modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
                             )
                         }
                         item(key = "wrapped_card") {

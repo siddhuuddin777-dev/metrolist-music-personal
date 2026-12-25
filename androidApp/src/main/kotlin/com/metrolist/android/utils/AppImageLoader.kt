@@ -21,6 +21,7 @@ import com.metrolist.android.playback.DownloadedArtwork
 import com.metrolist.shared.network.ArtworkResponseSizeLimitInterceptor
 import com.metrolist.shared.network.PublicArtworkDns
 import com.metrolist.shared.network.sharedOkHttpClient
+import com.metrolist.shared.settings.PowerTuningMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.utils.ArtworkSizingInterceptor
@@ -32,12 +33,18 @@ import java.util.concurrent.TimeUnit
 fun createAppImageLoader(context: Context): ImageLoader {
     val appContext = context.applicationContext
     val maxImageCacheSize = Settings.shared.maxImageCacheSize
-    val memoryCacheRatio = 0.25
+    val powerMode = Settings.shared.powerTuningMode
+    val memoryCacheRatio =
+        when (powerMode) {
+            PowerTuningMode.ECO -> 0.15
+            PowerTuningMode.BALANCED -> 0.22
+            PowerTuningMode.SMOOTH -> 0.28
+        }
     val okHttpClient =
         sharedOkHttpClient
             .newBuilder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(3_500, TimeUnit.MILLISECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .dns(PublicArtworkDns)
             .addNetworkInterceptor(ArtworkResponseSizeLimitInterceptor)

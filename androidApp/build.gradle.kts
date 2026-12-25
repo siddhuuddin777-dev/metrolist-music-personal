@@ -357,11 +357,15 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.metrolist.music"
+        applicationId = "com.metrolist.music.personal"
         minSdk = 24
         targetSdk = 37
         versionCode = 157
         versionName = appVersion
+
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -583,6 +587,7 @@ val standardBenchmarkImplementation = configurations.create("standardBenchmarkIm
 
 dependencies {
     implementation(project(":shared"))
+    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar", "*.jar"))))
 
     implementation(libs.activity)
     implementation(libs.androidx.exifinterface)

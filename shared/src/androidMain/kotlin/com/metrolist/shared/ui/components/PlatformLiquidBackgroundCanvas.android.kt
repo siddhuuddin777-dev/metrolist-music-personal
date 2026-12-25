@@ -1,5 +1,9 @@
 package com.metrolist.shared.ui.components
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.ColorMatrix
@@ -9,11 +13,14 @@ import android.graphics.RectF
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
+import android.os.PowerManager
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,12 +38,16 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.content.ContextCompat
 import coil3.BitmapImage
+import com.metrolist.shared.settings.PowerTuningMode
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.utils.toImageBitmap
 import kotlin.math.cos
 import kotlin.math.max
@@ -488,6 +499,38 @@ internal actual fun PlatformLiquidBackgroundCanvas(
     rotationTimeMs: () -> Long,
     isLightTheme: Boolean,
 ) {
+    val context = LocalContext.current
+    val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
+    var batterySaver by remember(powerManager) { mutableStateOf(powerManager?.isPowerSaveMode == true) }
+    DisposableEffect(context, powerManager) {
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(
+                    ctx: Context?,
+                    intent: Intent?,
+                ) {
+                    batterySaver = powerManager?.isPowerSaveMode == true
+                }
+            }
+        runCatching {
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+    if (batterySaver || Settings.shared.powerTuningMode == PowerTuningMode.ECO) {
+        Box(
+            modifier =
+                modifier.fillMaxSize().drawWithContent {
+                    drawRect(Color.Black)
+                },
+        )
+        return
+    }
     val renderer = remember { AndroidLiquidRenderer() }
     val activeBitmap = remember(activeArt) { layerArtToBitmap(activeArt) }
     val previousBitmap = remember(previousArt) { previousArt?.let { layerArtToBitmap(it) } }

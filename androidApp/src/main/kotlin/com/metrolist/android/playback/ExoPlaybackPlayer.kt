@@ -53,6 +53,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorsFactory
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
+import com.metrolist.android.glyph.GlyphBarVisualizerController
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
@@ -443,8 +444,8 @@ class ExoPlaybackPlayer(
     private fun shouldHandleAudioFocus() = wantsAudioFocus() && appMayTakeAudioFocus(context)
 
     private fun createPlayer(
-        bufferForPlaybackMs: Int = 750,
-        bufferForPlaybackAfterRebufferMs: Int = 2_000,
+        bufferForPlaybackMs: Int = FAST_START_BUFFER_FOR_PLAYBACK_MS,
+        bufferForPlaybackAfterRebufferMs: Int = FAST_START_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
         role: AndroidPlaybackPlayerRole = AndroidPlaybackPlayerRole.PRIMARY,
         audioSessionId: Int = sharedAudioSessionId,
     ): ExoPlayer {
@@ -2341,6 +2342,7 @@ class ExoPlaybackPlayer(
                     meterActive = AudioSpectrumMeter.hasConsumers.value,
                     audioResourceAvailable = resource != null,
                     outputFailed = offloadFailed,
+                    glyphVisualizerActive = GlyphBarVisualizerController.isActivelyRunning.value,
                 ).canOffload
         val requireGapless =
             nextPlaylistIndex != C.INDEX_UNSET &&
@@ -4585,13 +4587,19 @@ private fun buildDirectDataSourceFactory(
             ).also(onSourceOpened)
         return DataSource.Factory { SeekableMediaDataSource(source) }
     }
-    return DefaultDataSource.Factory(
-        context,
-        StatusReportingHttpDataSourceFactory(
-            DefaultHttpDataSource.Factory().setDefaultRequestProperties(resource.headers),
-            onResponseStatus,
-        ),
-    )
+    val upstream =
+        DefaultDataSource.Factory(
+            context,
+            StatusReportingHttpDataSourceFactory(
+                DefaultHttpDataSource
+                    .Factory()
+                    .setConnectTimeoutMs(3_500)
+                    .setReadTimeoutMs(15_000)
+                    .setDefaultRequestProperties(resource.headers),
+                onResponseStatus,
+            ),
+        )
+    return if (!video) PlaybackSimpleCache.wrapDataSourceFactory(context, upstream) else upstream
 }
 
 internal fun buildMediaSource(

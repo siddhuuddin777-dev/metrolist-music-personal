@@ -1,5 +1,6 @@
 package com.metrolist.shared.viewmodels
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.auth.AuthManager
@@ -2220,6 +2221,7 @@ class HomeViewModel(
                 SimilarRecommendation(source, items, section.browseId, section.params, section.subtitle)
             }
 
+    @Immutable
     @Serializable
     data class HomeUiState(
         @Transient val isRestoringCache: Boolean = false,

@@ -15,11 +15,15 @@ import kotlinx.serialization.json.Json
 import okhttp3.Authenticator
 import okhttp3.Call
 import okhttp3.ConnectionPool
+import okhttp3.Dns
 import okhttp3.EventListener
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.net.InetAddress
 import java.net.SocketTimeoutException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
@@ -28,10 +32,76 @@ actual val sharedHttpTransportHandlesFailures = true
 
 actual fun Throwable.isHttpTransportException(): Boolean = this is IOException
 
+private const val DNS_CACHE_TTL_MS = 60_000L
+private const val DNS_CACHE_MAX_ENTRIES = 128
+internal const val FAST_HTTP_CONNECT_TIMEOUT_MS = 3_500L
+
+internal class CachingDns(
+    private val delegate: Dns = Dns.SYSTEM,
+    private val ttlMs: Long = DNS_CACHE_TTL_MS,
+    private val maxEntries: Int = DNS_CACHE_MAX_ENTRIES,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+) : Dns {
+    private data class Entry(
+        val addresses: List<InetAddress>,
+        val expiresAtMs: Long,
+    )
+
+    private val cache = ConcurrentHashMap<String, Entry>()
+
+    override fun lookup(hostname: String): List<InetAddress> {
+        val key = hostname.lowercase()
+        val now = nowMs()
+        cache[key]?.let { entry ->
+            if (now < entry.expiresAtMs && entry.addresses.isNotEmpty()) {
+                return entry.addresses
+            }
+            cache.remove(key, entry)
+        }
+        val resolved =
+            try {
+                delegate.lookup(hostname)
+            } catch (error: Exception) {
+                cache.remove(key)
+                throw error
+            }
+        if (resolved.isNotEmpty()) {
+            if (cache.size >= maxEntries) {
+                prune(now)
+            }
+            cache[key] = Entry(resolved, now + ttlMs)
+        }
+        return resolved
+    }
+
+    fun clear() {
+        cache.clear()
+    }
+
+    internal fun cachedCount(): Int = cache.size
+
+    private fun prune(now: Long) {
+        val iterator = cache.entries.iterator()
+        while (iterator.hasNext()) {
+            if (now >= iterator.next().value.expiresAtMs) iterator.remove()
+        }
+        if (cache.size >= maxEntries) {
+            val oldestKey = cache.entries.minByOrNull { it.value.expiresAtMs }?.key
+            if (oldestKey != null) cache.remove(oldestKey)
+        }
+    }
+}
+
+internal val sharedDnsCache = CachingDns()
+
 val sharedOkHttpClient: OkHttpClient by lazy {
     OkHttpClient
         .Builder()
+        .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
         .connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
+        .dns(sharedDnsCache)
+        .connectTimeout(FAST_HTTP_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .retryOnConnectionFailure(true)
         .apply {
             platformTrustManager()?.let { trustManager ->
                 val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trustManager), null) }
@@ -95,9 +165,9 @@ actual fun createHttpClient(): HttpClient =
             deflate(0.8F)
         }
         install(HttpTimeout) {
-            requestTimeoutMillis = 30_000
-            connectTimeoutMillis = 15_000
-            socketTimeoutMillis = 30_000
+            requestTimeoutMillis = 20_000
+            connectTimeoutMillis = FAST_HTTP_CONNECT_TIMEOUT_MS
+            socketTimeoutMillis = 20_000
         }
         expectSuccess = false
     }

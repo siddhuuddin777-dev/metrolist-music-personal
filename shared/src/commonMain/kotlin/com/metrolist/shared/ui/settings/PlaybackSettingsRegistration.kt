@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.KeepScreenOnMode
 import com.metrolist.shared.settings.LoudnessLevel
+import com.metrolist.shared.settings.PowerTuningMode
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -431,6 +432,42 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                     description = stringResource(Res.string.resume_on_bluetooth_connect_desc),
                     checked = settings.resumeOnBluetoothConnect,
                 ) { settings.resumeOnBluetoothConnect = it }
+                switch(
+                    id = "bluetoothAutoEqEnabled",
+                    title = stringResource(Res.string.bluetooth_auto_eq),
+                    description = stringResource(Res.string.bluetooth_auto_eq_desc),
+                    checked = settings.bluetoothAutoEqEnabled,
+                ) { settings.bluetoothAutoEqEnabled = it }
+                switch(
+                    id = "lateNightNormalizationEnabled",
+                    title = stringResource(Res.string.late_night_normalization),
+                    description = stringResource(Res.string.late_night_normalization_desc),
+                    checked = settings.lateNightNormalizationEnabled,
+                ) { settings.lateNightNormalizationEnabled = it }
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    switch(
+                        id = "glyphBarVisualizerEnabled",
+                        title = stringResource(Res.string.glyph_bar_visualizer),
+                        description = stringResource(Res.string.glyph_bar_visualizer_desc),
+                        checked = settings.glyphBarVisualizerEnabled,
+                    ) { settings.glyphBarVisualizerEnabled = it }
+                    val powerChoices =
+                        listOf(
+                            SettingsChoice(PowerTuningMode.ECO.name, stringResource(Res.string.power_tuning_eco)),
+                            SettingsChoice(PowerTuningMode.BALANCED.name, stringResource(Res.string.power_tuning_balanced)),
+                            SettingsChoice(PowerTuningMode.SMOOTH.name, stringResource(Res.string.power_tuning_smooth)),
+                        )
+                    choice(
+                        id = "powerTuningMode",
+                        title = stringResource(Res.string.power_tuning_mode),
+                        valueLabel = powerChoices.firstOrNull { it.id == settings.powerTuningMode.name }?.label,
+                        choices = powerChoices,
+                        selectedChoiceId = settings.powerTuningMode.name,
+                        description = stringResource(Res.string.power_tuning_mode_desc),
+                    ) { id ->
+                        PowerTuningMode.entries.firstOrNull { it.name == id }?.let { settings.powerTuningMode = it }
+                    }
+                }
                 switch(
                     id = "pauseOnMute",
                     title = stringResource(Res.string.pause_music_when_media_is_muted),

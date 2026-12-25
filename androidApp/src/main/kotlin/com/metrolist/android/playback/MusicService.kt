@@ -155,12 +155,17 @@ import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.AutomotiveSongPlaybackMode
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.android.glyph.GlyphBarVisualizerController
+import com.metrolist.shared.equalizer.AudioSpectrumMeter
+import com.metrolist.shared.recommendations.TasteBrainEngine
 import com.metrolist.shared.settings.MusicVideoQuality
+import com.metrolist.shared.settings.PowerTuningMode
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
+import java.util.Calendar
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
@@ -557,6 +562,8 @@ class MusicService :
     private var pendingRadioJob: Job? = null
 
     private val connectedAudioOutputs = mutableSetOf<Int>()
+    private var bluetoothProfileManager: BluetoothAudioProfileManager? = null
+    private val tasteBrain = TasteBrainEngine()
 
     private fun audioDeviceCallback(observer: Job) =
         object : AudioDeviceCallback() {
@@ -587,6 +594,9 @@ class MusicService :
             override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
                 if (!observer.isActive) return
                 removedDevices.forEach { connectedAudioOutputs.remove(it.id) }
+                if (removedDevices.any(BluetoothAudioProfileManager::isBluetoothAudioOutput)) {
+                    media3Player?.pause()
+                }
                 if (pendingBluetoothResume?.outputs?.none { it in connectedAudioOutputs } == true) pendingBluetoothResume = null
             }
         }
@@ -858,6 +868,22 @@ class MusicService :
         observePlaybackEvents()
         observeCastState()
         listeningHistory.start()
+        tasteBrain.importJson(Settings.shared.tasteBrainSnapshotJson)
+        bluetoothProfileManager =
+            BluetoothAudioProfileManager(
+                context = this,
+                onDisconnectImmediatePause = { media3Player?.pause() },
+                onReconnectAutoResume = {
+                    if (canResumeOnBluetoothConnect()) {
+                        serviceScope.launch {
+                            if (canResumeOnBluetoothConnect()) media3Player?.play()
+                        }
+                    }
+                },
+                onProfileChanged = { triggerNotificationUpdate() },
+            ).also(BluetoothAudioProfileManager::start)
+        observeGlyphBarVisualizer()
+        observeTasteBrainSignals()
 
         playbackRestoreJob =
             serviceScope.launch {
@@ -3996,9 +4022,104 @@ class MusicService :
         taskRemoved.value = true
     }
 
+    private fun observeGlyphBarVisualizer() {
+        serviceScope.launch {
+            var spectrumRegistered = false
+            combine(
+                snapshotFlow { Settings.shared.glyphBarVisualizerEnabled },
+                snapshotFlow { Settings.shared.powerTuningMode },
+                player.isPlaying,
+            ) { enabled, powerMode, playing ->
+                enabled && powerMode != PowerTuningMode.ECO && playing
+            }.distinctUntilChanged().collectLatest { shouldRun ->
+                GlyphBarVisualizerController.setActive(this@MusicService, shouldRun, shouldRun)
+                val activelyRunning = GlyphBarVisualizerController.isActivelyRunning.value
+                if (activelyRunning && !spectrumRegistered) {
+                    AudioSpectrumMeter.addConsumer()
+                    spectrumRegistered = true
+                } else if (!activelyRunning && spectrumRegistered) {
+                    AudioSpectrumMeter.removeConsumer()
+                    spectrumRegistered = false
+                }
+                if (activelyRunning) {
+                    try {
+                        while (true) {
+                            GlyphBarVisualizerController.updateSpectrum(AudioSpectrumMeter.levels())
+                            delay(33L)
+                        }
+                    } finally {
+                        if (spectrumRegistered) {
+                            AudioSpectrumMeter.removeConsumer()
+                            spectrumRegistered = false
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun observeTasteBrainSignals() {
+        serviceScope.launch {
+            var previousSong: SongItem? = null
+            var startedAtPosMs = 0L
+            var peakPosMs = 0L
+            var lastDurationMs = 0L
+            var lastVolume = Settings.shared.volume
+            launch {
+                player.currentPosition.collect { pos ->
+                    if (pos > peakPosMs) peakPosMs = pos
+                }
+            }
+            launch {
+                player.duration.collect { dur ->
+                    if (dur > 0L) lastDurationMs = dur
+                }
+            }
+            launch {
+                snapshotFlow { Settings.shared.volume }.collect { vol ->
+                    val song = previousSong
+                    if (song != null && vol > lastVolume + 0.05f) {
+                        tasteBrain.recordVolumeUp(
+                            songId = song.id,
+                            artistIds = song.artists.mapNotNull { it.id },
+                            nowMs = System.currentTimeMillis(),
+                        )
+                        Settings.shared.tasteBrainSnapshotJson = tasteBrain.exportJson()
+                    }
+                    lastVolume = vol
+                }
+            }
+            player.currentSong.collect { nextSong ->
+                val finished = previousSong
+                if (finished != null && finished.id != nextSong?.id) {
+                    val playedMs = (peakPosMs - startedAtPosMs).coerceAtLeast(0L)
+                    if (playedMs > 0L) {
+                        tasteBrain.recordListen(
+                            songId = finished.id,
+                            artistIds = finished.artists.mapNotNull { it.id },
+                            title = finished.title,
+                            playedMs = playedMs,
+                            durationMs = lastDurationMs,
+                            hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+                            nowMs = System.currentTimeMillis(),
+                        )
+                        Settings.shared.tasteBrainSnapshotJson = tasteBrain.exportJson()
+                    }
+                }
+                previousSong = nextSong
+                startedAtPosMs = 0L
+                peakPosMs = 0L
+                lastDurationMs = 0L
+            }
+        }
+    }
+
     override fun onDestroy() {
         isDestroying = true
         isRunning = false
+        bluetoothProfileManager?.stop()
+        bluetoothProfileManager = null
+        GlyphBarVisualizerController.stop()
         if (!::player.isInitialized) {
             podcastWriterScope.cancel()
             serviceScope.cancel()

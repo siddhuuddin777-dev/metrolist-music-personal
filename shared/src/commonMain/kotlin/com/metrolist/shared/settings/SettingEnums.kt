@@ -214,3 +214,9 @@ enum class GridItemSize {
 }
 
 enum class SongShareLink { YOUTUBE_MUSIC, SONG_LINK }
+
+enum class PowerTuningMode {
+    ECO,
+    BALANCED,
+    SMOOTH,
+}

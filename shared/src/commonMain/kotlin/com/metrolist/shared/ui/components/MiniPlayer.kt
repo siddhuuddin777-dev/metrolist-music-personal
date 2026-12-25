@@ -97,6 +97,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayNames
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayer
+import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.getGradientColors
@@ -169,7 +170,7 @@ fun MiniPlayer(
     }
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
     val isVideoSong = song.isVideoSong
-    val cornerRadius = if (isModern) modernMiniPlayerHeight(LocalDensity.current) / 2 else 16.dp
+    val cornerRadius = if (isModern) 24.dp else 16.dp
 
     val bgStyle = Settings.shared.miniPlayerBackgroundStyle
     val useSolidBlack = bgStyle == "SOLID_BLACK"
@@ -180,9 +181,10 @@ fun MiniPlayer(
     val effectiveSeedColor = artworkSeedColor ?: baseSeedColor
     val gradientColors = remember(effectiveSeedColor) { getGradientColors(effectiveSeedColor) }
 
-    val backgroundColor = if (useSolidBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+    val backgroundColor =
+        if (useSolidBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)
     val contentColor = if (useSolidBlack || useBlur || useGradient) Color.White else MaterialTheme.colorScheme.onSurface
-    val secondaryContentColor = if (useBlur) contentColor else contentColor.copy(alpha = 0.7f)
+    val secondaryContentColor = if (useBlur) contentColor.copy(alpha = 0.82f) else contentColor.copy(alpha = 0.7f)
     val buttonBorderColor = contentColor.copy(alpha = 0.25f)
 
     val layoutDirection = LocalLayoutDirection.current
@@ -211,8 +213,10 @@ fun MiniPlayer(
                         onDragEnd = {
                             val logicalOffset = if (layoutDirection == LayoutDirection.Rtl) -dragOffsetX else dragOffsetX
                             if (logicalOffset < -swipeThreshold && canSkipNext) {
+                                haptics.perform(HapticEvent.DRAG_SNAP)
                                 onSkipNext()
                             } else if (logicalOffset > swipeThreshold && canSkipPrevious) {
+                                haptics.perform(HapticEvent.DRAG_SNAP)
                                 onSkipPrevious()
                             }
                             returnAnimation?.cancel()
@@ -222,8 +226,8 @@ fun MiniPlayer(
                                         targetValue = 0f,
                                         animationSpec =
                                             spring(
-                                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                stiffness = Spring.StiffnessLow,
+                                                dampingRatio = 0.78f,
+                                                stiffness = Spring.StiffnessMediumLow,
                                             ),
                                     ) {
                                         dragOffsetX = value
@@ -243,14 +247,17 @@ fun MiniPlayer(
                         },
                     )
                 },
-        onClick = onExpand,
+        onClick = {
+            haptics.perform(HapticEvent.PRESS)
+            onExpand()
+        },
         cornerRadius = cornerRadius,
-        elevation = 8.dp,
+        elevation = 10.dp,
         color = backgroundColor,
         border =
             BorderStroke(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                width = 0.5.dp,
+                color = Color.White.copy(alpha = 0.16f),
             ),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {

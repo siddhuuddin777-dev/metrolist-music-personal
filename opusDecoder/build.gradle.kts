@@ -10,8 +10,8 @@ plugins {
 val opusNdkVersion = libs.versions.androidNdk.get()
 val opusCmakeVersion = "4.1.2"
 
-// x86 devices fall back to the platform decoder; shipping only ARM keeps the APK small.
-val opusAbis = listOf("arm64-v8a", "armeabi-v7a")
+// Personal build targets Nothing Phone (4a) arm64-v8a only to keep builds fast and APK small.
+val opusAbis = listOf("arm64-v8a")
 
 android {
     namespace = "com.metrolist.opus"

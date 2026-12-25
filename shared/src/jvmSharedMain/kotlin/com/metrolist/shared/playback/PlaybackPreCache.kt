@@ -9,8 +9,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
 
-const val PLAYBACK_PRE_CACHE_DELAY_MS = 1_500L
-const val PLAYBACK_PRE_CACHE_BYTES = 1_048_576L
+const val PLAYBACK_PRE_CACHE_DELAY_MS = 1_000L
+const val PLAYBACK_PRE_CACHE_BYTES = 512L * 1024L
 const val PLAYBACK_FORWARD_PRE_CACHE_COUNT = 2
 
 object PlaybackPreCache {
