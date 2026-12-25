@@ -44,7 +44,7 @@ jobs:
           elif [[ "${REF_TYPE:-}" == "tag" && -n "${REF_NAME:-}" ]]; then
             RELEASE_TAG="$REF_NAME"
           else
-            RELEASE_TAG="v14.2.0-music.3"
+            RELEASE_TAG="v14.2.0-music.4"
           fi
           echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
 
@@ -134,10 +134,10 @@ jobs:
             "Personal R8-shrunk \`arm64-v8a\` release build of **Music** (Metrolist \`v14.2.0\`, \`com.metrolist.music.personal\`), tuned for **Nothing Phone (4a)** (Snapdragon 7s Gen 4, 120Hz AMOLED, Android 17 / SDK 37, 63-LED Glyph Bar) and **Boult / GOBOULT Z60** earbuds." \
             "" \
             "### Changes in \`${RELEASE_TAG}\`" \
-            "- **Music branding:** Replaced remaining user-facing \"Metrolist\" UI strings in \`strings.xml\` and Discord defaults with \"Music\" while keeping attribution and license notices." \
-            "- **AMOLED pure black default:** Defaulted \`themeMode\` to \`ThemeMode.PURE_BLACK\` and \`autoPureBlack\` to \`true\` for fresh installs." \
-            "- **GitHub links & updater config:** Pointed \`LatestRelease.kt\`, \`AppUpdateManager.kt\`, \`AboutContent.kt\`, and \`DiscordDefaults.kt\` to \`siddhuuddin777-dev/metrolist-music-personal\`, added \`Music-arm64-v8a-release.apk\` asset matching and \`-music.<n>\` tag handling, and added direct APK download links to \`README.md\`." \
-            "- **CI release metadata:** Passed \`-PpersonalReleaseTag\` into \`BuildConfig\` and fixed Build Tools 37.0.0 \`apksigner\` certificate parsing in release notes." \
+            "- **Player artwork & controls:** Added Apple Music-style play/pause breathing spring scale (0.86 to 1.0) and animated shadow elevation on portrait artwork (respecting Battery Saver and ECO mode), increased artwork corner radius to 16dp, smoothed crossfade reveal, and used translucent frosted control containers over artwork backdrops." \
+            "- **Lyrics polish:** Softened lyrics scroll spring damping and added GPU-only tactile press bounce on interactive lyric lines." \
+            "- **Mini player & navigation bar:** Added vertical specular hairline glass borders, refined blur/scrim opacity, tactile press bounce, smoother drag-return springs, and Battery Saver pure \`#000000\` fallback." \
+            "- **Motion defaults:** Tuned bottom sheet and navigation transition springs for 120Hz fluidity and defaulted \`powerTuningMode\` to \`SMOOTH\`." \
             "" \
             "### APK & Signing Details" \
             "- **File:** \`Music-arm64-v8a-release.apk\` (${APK_MIB}, \`${APK_SIZE}\` bytes)" \
@@ -157,4 +157,3 @@ jobs:
       - name: Clean up keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/music-personal.jks"
-ks"
