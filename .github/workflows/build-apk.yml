@@ -6,7 +6,7 @@ on:
       release_tag:
         description: Release tag to attach Music-arm64-v8a-release.apk to
         required: false
-        default: v14.2.0-music.4
+        default: v14.2.0-music.5
         type: string
   push:
     branches:
@@ -44,7 +44,7 @@ jobs:
           elif [[ "${REF_TYPE:-}" == "tag" && -n "${REF_NAME:-}" ]]; then
             RELEASE_TAG="$REF_NAME"
           else
-            RELEASE_TAG="v14.2.0-music.4"
+            RELEASE_TAG="v14.2.0-music.5"
           fi
           echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
 
@@ -134,10 +134,8 @@ jobs:
             "Personal R8-shrunk \`arm64-v8a\` release build of **Music** (Metrolist \`v14.2.0\`, \`com.metrolist.music.personal\`), tuned for **Nothing Phone (4a)** (Snapdragon 7s Gen 4, 120Hz AMOLED, Android 17 / SDK 37, 63-LED Glyph Bar) and **Boult / GOBOULT Z60** earbuds." \
             "" \
             "### Changes in \`${RELEASE_TAG}\`" \
-            "- **Player artwork & controls:** Added Apple Music-style play/pause breathing spring scale (0.86 to 1.0) and animated shadow elevation on portrait artwork (respecting Battery Saver and ECO mode), increased artwork corner radius to 16dp, smoothed crossfade reveal, and used translucent frosted control containers over artwork backdrops." \
-            "- **Lyrics polish:** Softened lyrics scroll spring damping and added GPU-only tactile press bounce on interactive lyric lines." \
-            "- **Mini player & navigation bar:** Added vertical specular hairline glass borders, refined blur/scrim opacity, tactile press bounce, smoother drag-return springs, and Battery Saver pure \`#000000\` fallback." \
-            "- **Motion defaults:** Tuned bottom sheet and navigation transition springs for 120Hz fluidity and defaulted \`powerTuningMode\` to \`SMOOTH\`." \
+            "- **Live Bluetooth Auto EQ & GOBOULT Z60 editor:** Wired \`reapplyActiveDeviceProfile()\` to live setting/profile changes in \`MusicService.kt\`, updated \`BluetoothAudioProfileManager.kt\` to re-apply edits live and restore settings cleanly, and added a collapsible GOBOULT Z60 10-band EQ, delay compensation (0-300 ms), auto-resume, and late-night normalization editor card in Playback Settings." \
+            "- **TasteBrainEngine fixes:** Tracked real active playing duration via \`SystemClock.elapsedRealtime()\` instead of seek peak, observed hardware \`STREAM_MUSIC\` volume-up changes, guarded mutations with a lock, and debounced JSON snapshot persistence with flush on service release." \
             "" \
             "### APK & Signing Details" \
             "- **File:** \`Music-arm64-v8a-release.apk\` (${APK_MIB}, \`${APK_SIZE}\` bytes)" \
