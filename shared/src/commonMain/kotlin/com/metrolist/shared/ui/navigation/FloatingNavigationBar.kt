@@ -97,6 +97,10 @@ private fun <T> FloatingNavigationBar(
     val pillItems = items.filter { it.key != separateKey }
     val separateItem = items.firstOrNull { it.key == separateKey }
     val haptics = LocalHapticFeedback.current
+    val isBatterySaver = com.metrolist.shared.ui.player.LocalBatterySaverActive.current
+    val pillBgColor =
+        if (isBatterySaver) Color.Black
+        else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.86f)
 
     Row(
         modifier =
@@ -110,7 +114,7 @@ private fun <T> FloatingNavigationBar(
         Surface(
             modifier = Modifier.wrapContentWidth().height(FloatingBarHeight),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.86f),
+            color = pillBgColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(width = 0.5.dp, color = Color.White.copy(alpha = 0.16f)),
             shadowElevation = FloatingBarShadow,
@@ -140,7 +144,7 @@ private fun <T> FloatingNavigationBar(
                 if (selected) {
                     MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.86f)
+                    pillBgColor
                 },
                 label = "floatingSearchContainer",
             )

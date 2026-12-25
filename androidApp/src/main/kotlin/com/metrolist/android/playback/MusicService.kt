@@ -3702,6 +3702,18 @@ class MusicService :
                 }
             },
             enqueue = { additions ->
+                val nowMs = System.currentTimeMillis()
+                additions.forEach { song ->
+                    tasteBrain.recordQueueAdd(
+                        songId = song.id,
+                        artistIds = song.artists.mapNotNull { it.id },
+                        title = song.title,
+                        nowMs = nowMs,
+                    )
+                }
+                if (additions.isNotEmpty()) {
+                    Settings.shared.tasteBrainSnapshotJson = tasteBrain.exportJson()
+                }
                 player.addToQueue(additions, playNext)
             },
         )
@@ -4024,35 +4036,32 @@ class MusicService :
 
     private fun observeGlyphBarVisualizer() {
         serviceScope.launch {
-            var spectrumRegistered = false
-            combine(
-                snapshotFlow { Settings.shared.glyphBarVisualizerEnabled },
-                snapshotFlow { Settings.shared.powerTuningMode },
-                player.isPlaying,
-            ) { enabled, powerMode, playing ->
-                enabled && powerMode != PowerTuningMode.ECO && playing
-            }.distinctUntilChanged().collectLatest { shouldRun ->
-                GlyphBarVisualizerController.setActive(this@MusicService, shouldRun, shouldRun)
-                val activelyRunning = GlyphBarVisualizerController.isActivelyRunning.value
-                if (activelyRunning && !spectrumRegistered) {
-                    AudioSpectrumMeter.addConsumer()
-                    spectrumRegistered = true
-                } else if (!activelyRunning && spectrumRegistered) {
-                    AudioSpectrumMeter.removeConsumer()
-                    spectrumRegistered = false
+            launch {
+                GlyphBarVisualizerController.delegateActiveFlow().collect {
+                    GlyphBarVisualizerController.syncActiveState()
                 }
-                if (activelyRunning) {
-                    try {
-                        while (true) {
-                            GlyphBarVisualizerController.updateSpectrum(AudioSpectrumMeter.levels())
-                            delay(33L)
-                        }
-                    } finally {
-                        if (spectrumRegistered) {
-                            AudioSpectrumMeter.removeConsumer()
-                            spectrumRegistered = false
-                        }
+            }
+            launch {
+                combine(
+                    snapshotFlow { Settings.shared.glyphBarVisualizerEnabled },
+                    snapshotFlow { Settings.shared.powerTuningMode },
+                    player.isPlaying,
+                ) { enabled, powerMode, playing ->
+                    enabled && powerMode != PowerTuningMode.ECO && playing
+                }.distinctUntilChanged().collectLatest { shouldRun ->
+                    GlyphBarVisualizerController.setActive(this@MusicService, shouldRun, shouldRun)
+                }
+            }
+            GlyphBarVisualizerController.isActivelyRunning.collectLatest { activelyRunning ->
+                if (!activelyRunning) return@collectLatest
+                AudioSpectrumMeter.addConsumer()
+                try {
+                    while (true) {
+                        GlyphBarVisualizerController.updateSpectrum(AudioSpectrumMeter.levels())
+                        delay(33L)
                     }
+                } finally {
+                    AudioSpectrumMeter.removeConsumer()
                 }
             }
         }
@@ -4060,6 +4069,7 @@ class MusicService :
 
     private fun observeTasteBrainSignals() {
         serviceScope.launch {
+            tasteBrain.importJson(Settings.shared.tasteBrainSnapshotJson)
             var previousSong: SongItem? = null
             var startedAtPosMs = 0L
             var peakPosMs = 0L

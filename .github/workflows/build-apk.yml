@@ -6,7 +6,7 @@ on:
       release_tag:
         description: Release tag to attach Music-arm64-v8a-release.apk to
         required: false
-        default: v14.2.0-music.1
+        default: v14.2.0-music.2
         type: string
   push:
     branches:

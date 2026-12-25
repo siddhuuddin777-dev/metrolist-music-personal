@@ -3,12 +3,17 @@
 package com.metrolist.android.ui
 
 import android.app.SearchManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.nfc.NfcAdapter
 import android.os.Build
+import android.os.PowerManager
 import android.provider.MediaStore
+import androidx.core.content.ContextCompat
+import com.metrolist.shared.ui.player.LocalBatterySaverActive
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -429,9 +434,30 @@ fun MetrolistApp(
     val materialYouEnabled = Settings.shared.materialYouEnabled
     val songArtworkColorsEnabled = materialYouEnabled && Settings.shared.dynamicTheme
 
+    val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
+    var isBatterySaver by remember(powerManager) { mutableStateOf(powerManager?.isPowerSaveMode == true) }
+    DisposableEffect(context, powerManager) {
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(
+                    ctx: Context?,
+                    intent: Intent?,
+                ) {
+                    isBatterySaver = powerManager?.isPowerSaveMode == true
+                }
+            }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+
     Settings.shared.systemInDarkTheme = isSystemInDarkTheme()
     val darkTheme = Settings.shared.getCurrentThemeIsDark()
-    val pureBlack = Settings.shared.isPureBlackTheme(darkTheme)
+    val pureBlack = Settings.shared.isPureBlackTheme(darkTheme) || isBatterySaver
 
     val coroutineScope = rememberCoroutineScope()
     LaunchedEffect(authManager) {
@@ -1419,6 +1445,7 @@ fun MetrolistApp(
                                 }
                             }
                         CompositionLocalProvider(
+                            LocalBatterySaverActive provides isBatterySaver,
                             LocalContentObscured provides contentObscured,
                             LocalFloatingNavBar provides useFloatingNavBar,
                             LocalPlayerExpanded provides isPlayerExpanded,

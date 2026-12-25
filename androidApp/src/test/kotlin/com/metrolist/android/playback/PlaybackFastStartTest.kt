@@ -73,4 +73,24 @@ class PlaybackFastStartTest {
         assertEquals(128L * 1024L * 1024L, PlaybackSimpleCache.maxBytesForSetting(128))
         assertEquals(256L * 1024L * 1024L, PlaybackSimpleCache.maxBytesForSetting(2048))
     }
+
+    @Test
+    fun glyphSixBandEnergyMapperPoolsSpectrumPeaksForPhone4a() {
+        val spectrum = FloatArray(12) { idx -> if (idx in 0..1) 1f else if (idx in 10..11) 0.5f else 0f }
+        val bands = GlyphBarFrameMapper.mapTo6BandEnergy(spectrum)
+        assertEquals(6, bands.size)
+        assertEquals(4095, bands[0])
+        assertEquals(0, bands[2])
+        assertEquals(2048, bands[5])
+        assertTrue(GlyphBarFrameMapper.mapTo6BandEnergy(FloatArray(0)).all { it == 0 })
+    }
+
+    @Test
+    fun glyphVisualizerControllerTracksOverrideAndClearsCleanly() {
+        val controller = com.metrolist.android.glyph.GlyphBarVisualizerController
+        controller.setActivelyRunningForTest(true)
+        assertTrue(controller.isActivelyRunning.value)
+        controller.clearTestOverride()
+        assertFalse(controller.isActivelyRunning.value)
+    }
 }

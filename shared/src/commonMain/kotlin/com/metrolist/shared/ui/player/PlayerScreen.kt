@@ -1369,7 +1369,12 @@ fun PlayerScreen(
             !bottomSheetState.isCollapsed &&
             !showVideoSurface &&
             !uiState.isLyricsVisible
-    val playerBackground = Settings.shared.playerBackgroundStyle
+    val isPowerSavingBlack =
+        LocalBatterySaverActive.current ||
+            Settings.shared.powerTuningMode == com.metrolist.shared.settings.PowerTuningMode.ECO
+    val playerBackground =
+        if (isPowerSavingBlack) PlayerBackgroundStyle.SOLID
+        else Settings.shared.playerBackgroundStyle
     val playerAppColorScheme = MaterialTheme.colorScheme
     val usesArtworkBackdrop =
         playerBackground != PlayerBackgroundStyle.SOLID ||
@@ -1446,13 +1451,17 @@ fun PlayerScreen(
     }
 
     val backgroundColor =
-        when (playerBackground) {
-            PlayerBackgroundStyle.BLURRED_ARTWORK,
-            PlayerBackgroundStyle.GRADIENT,
-            PlayerBackgroundStyle.ANIMATED_GRADIENT,
-            PlayerBackgroundStyle.SOLID,
-            PlayerBackgroundStyle.LIQUID,
-            -> MaterialTheme.colorScheme.surfaceContainer
+        if (isPowerSavingBlack) {
+            Color.Black
+        } else {
+            when (playerBackground) {
+                PlayerBackgroundStyle.BLURRED_ARTWORK,
+                PlayerBackgroundStyle.GRADIENT,
+                PlayerBackgroundStyle.ANIMATED_GRADIENT,
+                PlayerBackgroundStyle.SOLID,
+                PlayerBackgroundStyle.LIQUID,
+                -> MaterialTheme.colorScheme.surfaceContainer
+            }
         }
 
     val palette = MaterialTheme.colorScheme

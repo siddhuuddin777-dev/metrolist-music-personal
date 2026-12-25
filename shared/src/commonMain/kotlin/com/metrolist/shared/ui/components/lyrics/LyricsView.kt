@@ -726,8 +726,12 @@ fun LyricsView(
             (topBlurEndPx / viewportHeightPx.coerceAtLeast(1f)).coerceIn(0f, 0.5f)
         val targetBlurBottomStartFraction =
             (bottomBlurStartPx / viewportHeightPx.coerceAtLeast(1f)).coerceIn(0.5f, 1f)
+        val isBatterySaving =
+            com.metrolist.shared.ui.player.LocalBatterySaverActive.current ||
+                Settings.shared.powerTuningMode == com.metrolist.shared.settings.PowerTuningMode.ECO
         val progressiveBlurEnabled =
             supportsNativeBlur() &&
+                !isBatterySaving &&
                 isVisible &&
                 lyrics.isNotEmpty() &&
                 Settings.shared.lyricsProgressiveBlur &&

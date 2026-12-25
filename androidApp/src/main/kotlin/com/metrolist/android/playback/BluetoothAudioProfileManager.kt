@@ -116,17 +116,33 @@ internal class BluetoothAudioProfileManager(
     }
 
     private fun applyProfileForDevice(deviceName: String?): BluetoothDeviceEqProfile? {
-        if (!Settings.shared.bluetoothAutoEqEnabled) {
-            restorePreviousAudioSettings()
-            return null
-        }
+        val globalLateNightNorm = Settings.shared.lateNightNormalizationEnabled
         val profiles = BluetoothEqProfiles.decode(Settings.shared.bluetoothEqProfilesJson)
-        val matched = BluetoothEqProfiles.matchForDevice(deviceName, profiles)
+        val matched =
+            if (Settings.shared.bluetoothAutoEqEnabled) {
+                BluetoothEqProfiles.matchForDevice(deviceName, profiles)
+            } else {
+                null
+            }
         if (matched == null) {
-            restorePreviousAudioSettings()
+            if (globalLateNightNorm) {
+                if (appliedProfileId != GENERIC_LATE_NIGHT_ID) {
+                    restorePreviousAudioSettings()
+                    snapshotCurrentAudioSettings()
+                    appliedProfileId = GENERIC_LATE_NIGHT_ID
+                    Settings.shared.audioNormalization = true
+                    Settings.shared.loudnessLevel = LoudnessLevel.QUIET
+                    onProfileChanged()
+                }
+            } else {
+                restorePreviousAudioSettings()
+            }
             return null
         }
         if (appliedProfileId == matched.id) return matched
+        if (appliedProfileId != null) {
+            restorePreviousAudioSettings()
+        }
         snapshotCurrentAudioSettings()
         appliedProfileId = matched.id
         _activeProfile.value = matched
@@ -135,7 +151,7 @@ internal class BluetoothAudioProfileManager(
         Settings.shared.equalizerActiveProfileId = matched.equalizerProfile.id
         EqualizerProfiles.add(matched.equalizerProfile, enabled = true)
 
-        if (matched.lateNightNormalization || Settings.shared.lateNightNormalizationEnabled) {
+        if (matched.lateNightNormalization || globalLateNightNorm) {
             Settings.shared.audioNormalization = true
             Settings.shared.loudnessLevel = LoudnessLevel.QUIET
         }
@@ -147,7 +163,7 @@ internal class BluetoothAudioProfileManager(
     }
 
     private fun snapshotCurrentAudioSettings() {
-        if (appliedProfileId != null) return
+        if (savedEqEnabled != null) return
         savedEqEnabled = Settings.shared.equalizerEnabled
         savedEqProfileId = Settings.shared.equalizerActiveProfileId
         savedEqProfileJson = Settings.shared.equalizerCurrentProfileJson
@@ -176,6 +192,8 @@ internal class BluetoothAudioProfileManager(
     }
 
     companion object {
+        private const val GENERIC_LATE_NIGHT_ID = "__generic_bt_late_night__"
+
         fun isBluetoothAudioOutput(device: AudioDeviceInfo): Boolean =
             when (device.type) {
                 AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,

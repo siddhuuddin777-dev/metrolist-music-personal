@@ -24,6 +24,7 @@ internal fun resolvePlayerContentState(
 }
 
 val LocalPlayerPositionActive = compositionLocalOf { true }
+val LocalBatterySaverActive = compositionLocalOf { false }
 internal val LocalPlayerContentActive = compositionLocalOf { true }
 internal val LocalPlayerBackgroundAnimating = compositionLocalOf { true }
 
