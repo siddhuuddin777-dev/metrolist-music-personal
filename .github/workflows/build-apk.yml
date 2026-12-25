@@ -2,10 +2,19 @@ name: Build Personal Music APK (arm64-v8a)
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to attach Music-arm64-v8a-release.apk to
+        required: false
+        default: v14.2.0-music.1
+        type: string
   push:
     branches:
       - main
       - master
+
+permissions:
+  contents: write
 
 jobs:
   build-arm64-release:
@@ -31,27 +40,72 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run TasteBrain, fast-start, and MusicService unit tests
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${KEYSTORE_BASE64:-}" ]]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/music-personal.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/music-personal.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run unit tests
         run: |
           ./gradlew :shared:testAndroidHostTest :androidApp:testStandardDebugUnitTest --no-daemon
 
       - name: Build optimized arm64-v8a Release APK (fossRelease)
         env:
-          KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           ./gradlew :androidApp:assembleFossRelease --no-daemon --no-configuration-cache -x :androidApp:lintVitalFossRelease
 
-      - name: Verify APK size and ABI
+      - name: Package, sign, and verify direct APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ls -lh androidApp/build/outputs/apk/foss/release/*.apk
-          unzip -l androidApp/build/outputs/apk/foss/release/*.apk | grep 'lib/' || true
+          set -euo pipefail
+          mkdir -p dist
+          APK_SRC=$(ls androidApp/build/outputs/apk/foss/release/*.apk | head -n 1)
+          TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          OUT="dist/Music-arm64-v8a-release.apk"
+          if [[ -n "${KEYSTORE_PATH:-}" && -f "$KEYSTORE_PATH" ]]; then
+            "$TOOLS/zipalign" -f -p 4 "$APK_SRC" "$RUNNER_TEMP/aligned.apk"
+            "$TOOLS/apksigner" sign \
+              --ks "$KEYSTORE_PATH" \
+              --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASSWORD \
+              --key-pass env:KEY_PASSWORD \
+              --v4-signing-enabled false \
+              --out "$OUT" \
+              "$RUNNER_TEMP/aligned.apk"
+            "$TOOLS/apksigner" verify --verbose --print-certs "$OUT"
+          else
+            cp "$APK_SRC" "$OUT"
+          fi
+          ls -lh "$OUT"
+          unzip -l "$OUT" | grep 'lib/' || true
+          "$TOOLS/aapt2" dump badging "$OUT" | grep -E "^(package:|application-label:|native-code:|targetSdkVersion:)"
 
-      - name: Upload arm64-v8a Release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Music-arm64-v8a-release
-          path: androidApp/build/outputs/apk/foss/release/*.apk
-          if-no-files-found: error
+      - name: Upload direct APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v14.2.0-music.1' }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/Music-arm64-v8a-release.apk -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/Music-arm64-v8a-release.apk \
+              -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Music $RELEASE_TAG (arm64-v8a)" \
+              --notes "Signed arm64-v8a Release APK built by GitHub Actions."
+          fi
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/music-personal.jks"
