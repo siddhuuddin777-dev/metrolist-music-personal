@@ -68,7 +68,10 @@ data class GitHubRelease(
     /** Nightlies share one tag, so their package digest tells them apart. */
     val updateKey: String get() = if (isNightly) "$NIGHTLY_TAG:${apk?.digest}" else version
     val isPublishedStable: Boolean
-        get() = !draft && !prerelease && ReleaseVersion.parse(tagName)?.prerelease?.isEmpty() == true
+        get() =
+            !draft &&
+                !prerelease &&
+                ReleaseVersion.parse(tagName)?.let { it.prerelease.isEmpty() || it.isPersonalMusicBuild() } == true
     val apk: GitHubReleaseAsset?
         get() {
             val candidates =
@@ -130,15 +133,15 @@ enum class UpdateFailure { CHECK, NO_APK, DOWNLOAD, DIGEST, INSTALL }
 
 object AppUpdateManager {
     const val CHANNEL_ID = "updates"
-    private const val RELEASES_URL = "https://api.github.com/repos/MetrolistGroup/Metrolist/releases?per_page=50"
-    private const val NIGHTLY_RELEASE_URL = "https://api.github.com/repos/MetrolistGroup/Metrolist/releases/tags/$NIGHTLY_TAG"
+    private const val RELEASES_URL = "https://api.github.com/repos/siddhuuddin777-dev/metrolist-music-personal/releases?per_page=50"
+    private const val NIGHTLY_RELEASE_URL = "https://api.github.com/repos/siddhuuddin777-dev/metrolist-music-personal/releases/tags/$NIGHTLY_TAG"
     private const val NOTIFICATION_ID = 1400
     private const val INSTALL_RESULT_NOTIFICATION_ID = 1401
     private const val INSTALL_PROMPT_NOTIFICATION_ID = 1402
     private const val MAX_APK_BYTES = 512L * 1024 * 1024
     private const val MIN_FREE_SPACE_BYTES = 16L * 1024 * 1024
 
-    val currentVersion: String = BuildConfig.VERSION_NAME
+    val currentVersion: String = BuildConfig.PERSONAL_RELEASE_TAG.removePrefix("v").ifBlank { BuildConfig.VERSION_NAME }
 
     private val client by lazy {
         sharedOkHttpClient
@@ -302,7 +305,7 @@ object AppUpdateManager {
                             .url(RELEASES_URL)
                             .header("Accept", "application/vnd.github+json")
                             .header("X-GitHub-Api-Version", "2022-11-28")
-                            .header("User-Agent", "Metrolist/${BuildConfig.VERSION_NAME}")
+                            .header("User-Agent", "Music/$currentVersion")
                             .build()
                     val allReleases =
                         client.newCall(request).execute().use { response ->
@@ -1056,12 +1059,16 @@ object AppUpdateManager {
 }
 
 private const val CHECK_INTERVAL_MILLIS = 60 * 60 * 1_000L
-private const val CACHE_SOURCE = "github-releases-metrolist-v1"
+private const val CACHE_SOURCE = "github-releases-music-personal-v1"
 private val PREFERRED_APK_NAMES =
     listOf(
+        "Music-arm64-v8a-release.apk",
         "Metrolist.apk",
         "Metrolist-Android-release.apk",
         "androidApp-release.apk",
         "nightly-Metrolist-Android-release.apk",
     )
 private val BLOCKED_APK_MARKERS = listOf("debug", "unsigned", "unaligned", "test", "benchmark")
+
+private fun ReleaseVersion.isPersonalMusicBuild(): Boolean =
+    prerelease.size == 2 && prerelease[0] == "music" && prerelease[1].toIntOrNull() != null

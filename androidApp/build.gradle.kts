@@ -373,6 +373,13 @@ android {
         buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
         buildConfigField("Boolean", "UPDATER_ENABLED", "true")
         buildConfigField("String", "BUNDLED_LANGUAGE_TAGS", "\"${bundledLanguageTags.joinToString(",")}\"")
+        val personalReleaseTag =
+            providers
+                .gradleProperty("personalReleaseTag")
+                .orElse("")
+                .get()
+                .replace("\"", "")
+        buildConfigField("String", "PERSONAL_RELEASE_TAG", "\"$personalReleaseTag\"")
     }
 
     // Distribution channels: every build type combines with one store flavor, so the foss APK keeps
